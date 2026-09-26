@@ -1,0 +1,53 @@
+"""
+Composition root: единственное место, где выбираются конкретные
+реализации репозиториев и собираются слои.
+
+Бэкенд хранения задаётся переменной окружения REPOSITORY_BACKEND:
+  * postgres (по умолчанию) — SQLAlchemy-репозитории;
+  * memory — in-memory репозитории (СУБД не нужна).
+Роутеры и сервисы при смене бэкенда не меняются (принцип подстановки Лисков).
+"""
+import os
+from collections.abc import Iterator
+
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.infrastructure.memory import InMemoryStorage
+from app.modules.orders.repository import (
+    InMemoryOrderRepository,
+    OrderRepository,
+    SqlAlchemyOrderRepository,
+)
+from app.modules.orders.service import OrderService
+
+REPOSITORY_BACKEND = os.getenv("REPOSITORY_BACKEND", "postgres").lower()
+
+memory_storage = InMemoryStorage()
+
+
+def use_memory_backend() -> bool:
+    return REPOSITORY_BACKEND == "memory"
+
+
+def get_session() -> Iterator[Session | None]:
+    """Сессия БД для SQL-бэкенда; None для in-memory бэкенда."""
+    if use_memory_backend():
+        yield None
+    else:
+        yield from get_db()
+
+
+# --- orders -----------------------------------------------------------------
+
+def get_order_repository(db: Session | None = Depends(get_session)) -> OrderRepository:
+    if db is None:
+        return InMemoryOrderRepository(memory_storage)
+    return SqlAlchemyOrderRepository(db)
+
+
+def get_order_service(
+    repository: OrderRepository = Depends(get_order_repository),
+) -> OrderService:
+    return OrderService(repository)
