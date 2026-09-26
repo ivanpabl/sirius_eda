@@ -15,6 +15,12 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.infrastructure.memory import InMemoryStorage
+from app.modules.menu.repository import (
+    InMemoryMenuRepository,
+    MenuRepository,
+    SqlAlchemyMenuRepository,
+)
+from app.modules.menu.service import MenuService
 from app.modules.orders.repository import (
     InMemoryOrderRepository,
     OrderRepository,
@@ -71,3 +77,17 @@ def get_user_service(
     repository: UserRepository = Depends(get_user_repository),
 ) -> UserService:
     return UserService(repository)
+
+
+# --- menu -------------------------------------------------------------------
+
+def get_menu_repository(db: Session | None = Depends(get_session)) -> MenuRepository:
+    if db is None:
+        return InMemoryMenuRepository(memory_storage)
+    return SqlAlchemyMenuRepository(db)
+
+
+def get_menu_service(
+    repository: MenuRepository = Depends(get_menu_repository),
+) -> MenuService:
+    return MenuService(repository)

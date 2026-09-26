@@ -1,18 +1,22 @@
 """
-Модуль управления меню столовой.
-В исходной MVP-версии содержит смешение слоёв.
+Транспортный слой модуля menu (круг 4 — Frameworks & Drivers).
 """
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
-from app.database import get_db
-from app.models import MenuItem
+
+from app.api.errors import to_http_exception
+from app.container import get_menu_service
+from app.core.exceptions import DomainError
+from app.modules.menu.service import MenuService
 from app.schemas import MenuItemCreate, MenuItemUpdate
 
 router = APIRouter()
 
 
 @router.post("/items")
-def create_menu_item(payload: MenuItemCreate, db: Session = Depends(get_db)):
+def create_menu_item(
+    payload: MenuItemCreate,
+    service: MenuService = Depends(get_menu_service),
+):
     # Техническая валидация цены и названия.
     if payload.price <= 0:
         raise HTTPException(
@@ -26,37 +30,20 @@ def create_menu_item(payload: MenuItemCreate, db: Session = Depends(get_db)):
             detail="Название блюда слишком короткое",
         )
 
-    # Бизнес-правило: название блюда должно быть уникальным.
-    existing = db.query(MenuItem).filter(MenuItem.name == payload.name).first()
-    if existing:
-        raise HTTPException(
-            status_code=400,
-            detail="Блюдо с таким названием уже существует",
-        )
+    try:
+        item = service.create_item(name=payload.name, price=payload.price)
+    except DomainError as e:
+        raise to_http_exception(e)
 
-    new_item = MenuItem(
-        name=payload.name,
-        price=payload.price,
-        is_available=True,
-    )
-    db.add(new_item)
-    db.commit()
-    db.refresh(new_item)
-
-    return {"status": "success", "item_id": new_item.id}
+    return {"status": "success", "item_id": item.id}
 
 
 @router.patch("/items/{item_id}")
 def update_menu_item(
     item_id: int,
     payload: MenuItemUpdate,
-    db: Session = Depends(get_db),
+    service: MenuService = Depends(get_menu_service),
 ):
-    # Поиск обновляемого блюда.
-    item = db.query(MenuItem).filter(MenuItem.id == item_id).first()
-    if not item:
-        raise HTTPException(status_code=404, detail="Блюдо не найдено")
-
     # Техническая валидация нового значения цены.
     if payload.price is not None and payload.price <= 0:
         raise HTTPException(
@@ -64,16 +51,14 @@ def update_menu_item(
             detail="Цена должна быть положительной",
         )
 
-    # Применение изменений.
-    if payload.name is not None:
-        item.name = payload.name
-    if payload.price is not None:
-        item.price = payload.price
-    if payload.is_available is not None:
-        item.is_available = payload.is_available
-
-    db.add(item)
-    db.commit()
-    db.refresh(item)
+    try:
+        item = service.update_item(
+            item_id=item_id,
+            name=payload.name,
+            price=payload.price,
+            is_available=payload.is_available,
+        )
+    except DomainError as e:
+        raise to_http_exception(e)
 
     return {"status": "success", "item_id": item.id}
