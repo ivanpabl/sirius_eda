@@ -230,7 +230,7 @@ get_<x>_service(repo)     → <X>Service(repo)
 
 | Переменная окружения | По умолчанию | Назначение |
 |---|---|---|
-| `DATABASE_URL` | `postgresql://sirius:sirius@localhost:5432/sirius_food` | строка подключения SQLAlchemy |
+| `DATABASE_URL` | `postgresql+psycopg2://sirius:sirius@localhost:5432/sirius_food` | строка подключения SQLAlchemy |
 | `REPOSITORY_BACKEND` | `postgres` | `postgres` или `memory` — выбор реализации репозиториев |
 
 ## 6. Модель данных

@@ -7,7 +7,7 @@ from sqlalchemy.orm import sessionmaker, declarative_base
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://sirius:sirius@localhost:5432/sirius_food",
+    "postgresql+psycopg2://sirius:sirius@localhost:5432/sirius_food",
 )
 
 # echo=True выводит SQL-логи (INSERT/UPDATE) в терминал.
