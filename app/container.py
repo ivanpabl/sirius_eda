@@ -21,6 +21,12 @@ from app.modules.orders.repository import (
     SqlAlchemyOrderRepository,
 )
 from app.modules.orders.service import OrderService
+from app.modules.users.repository import (
+    InMemoryUserRepository,
+    SqlAlchemyUserRepository,
+    UserRepository,
+)
+from app.modules.users.service import UserService
 
 REPOSITORY_BACKEND = os.getenv("REPOSITORY_BACKEND", "postgres").lower()
 
@@ -51,3 +57,17 @@ def get_order_service(
     repository: OrderRepository = Depends(get_order_repository),
 ) -> OrderService:
     return OrderService(repository)
+
+
+# --- users ------------------------------------------------------------------
+
+def get_user_repository(db: Session | None = Depends(get_session)) -> UserRepository:
+    if db is None:
+        return InMemoryUserRepository(memory_storage)
+    return SqlAlchemyUserRepository(db)
+
+
+def get_user_service(
+    repository: UserRepository = Depends(get_user_repository),
+) -> UserService:
+    return UserService(repository)
