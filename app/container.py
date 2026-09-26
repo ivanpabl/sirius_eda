@@ -15,6 +15,12 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.infrastructure.memory import InMemoryStorage
+from app.modules.delivery.repository import (
+    DeliveryRepository,
+    InMemoryDeliveryRepository,
+    SqlAlchemyDeliveryRepository,
+)
+from app.modules.delivery.service import DeliveryService
 from app.modules.menu.repository import (
     InMemoryMenuRepository,
     MenuRepository,
@@ -91,3 +97,19 @@ def get_menu_service(
     repository: MenuRepository = Depends(get_menu_repository),
 ) -> MenuService:
     return MenuService(repository)
+
+
+# --- delivery ---------------------------------------------------------------
+
+def get_delivery_repository(
+    db: Session | None = Depends(get_session),
+) -> DeliveryRepository:
+    if db is None:
+        return InMemoryDeliveryRepository(memory_storage)
+    return SqlAlchemyDeliveryRepository(db)
+
+
+def get_delivery_service(
+    repository: DeliveryRepository = Depends(get_delivery_repository),
+) -> DeliveryService:
+    return DeliveryService(repository)
