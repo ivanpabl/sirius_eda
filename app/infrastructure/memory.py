@@ -9,7 +9,7 @@ In-memory хранилище для альтернативных реализа�
 from dataclasses import replace
 from itertools import count
 
-from app.core.entities import Delivery, MenuItem, Order, User
+from app.core.entities import Delivery, MenuItem, Order, RefreshToken, User
 
 
 class InMemoryStorage:
@@ -18,11 +18,13 @@ class InMemoryStorage:
         self.menu_items: dict[int, MenuItem] = {}
         self.orders: dict[int, Order] = {}
         self.deliveries: dict[int, Delivery] = {}
+        self.refresh_tokens: dict[int, RefreshToken] = {}
         self._ids = {
             "users": count(1),
             "menu_items": count(1),
             "orders": count(1),
             "deliveries": count(1),
+            "refresh_tokens": count(1),
         }
 
     def next_id(self, table: str) -> int:

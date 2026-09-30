@@ -23,8 +23,36 @@ class NotFoundError(DomainError):
 
 
 class AccessDeniedError(DomainError):
-    """Действие запрещено для данного субъекта (например, он заблокирован)."""
+    """Действие запрещено для данного субъекта (чужой объект, чужая роль, блокировка)."""
 
 
 class BusinessRuleViolation(DomainError):
     """Нарушено бизнес-правило (недостаточно средств, дубликат и т.п.)."""
+
+
+class AuthenticationError(DomainError):
+    """Не удалось установить, кто делает запрос (→ 401)."""
+
+
+class InvalidCredentialsError(AuthenticationError):
+    """Неверный email или пароль."""
+
+    def __init__(self, message: str = "Неверный email или пароль"):
+        super().__init__(message)
+
+
+class InvalidTokenError(AuthenticationError):
+    """Токен повреждён, просрочен, отозван или не того типа."""
+
+    def __init__(self, message: str = "Невалидный токен"):
+        super().__init__(message)
+
+
+class TokenReuseError(AuthenticationError):
+    """Повторное использование отозванного refresh-токена: сессии сброшены."""
+
+    def __init__(
+        self,
+        message: str = "Refresh-токен уже использован. Все сессии пользователя завершены",
+    ):
+        super().__init__(message)
