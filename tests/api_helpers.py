@@ -1,0 +1,127 @@
+"""
+Инфраструктура API-тестов: два бэкенда хранения и помощники входа.
+
+Один и тот же набор сценариев выполняется для двух реализаций
+репозиториев: SQLAlchemy (на SQLite в памяти вместо PostgreSQL)
+и in-memory. Роутеры и сервисы не меняются — подменяются только
+провайдеры репозиториев в composition root (принцип подстановки Лисков).
+"""
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app import container, models
+from app.core.entities import Role
+from app.core.rate_limit import get_redis
+from app.database import Base
+from app.infrastructure.memory import InMemoryStorage
+from app.modules.auth.repository import InMemoryAuthRepository, SqlAlchemyAuthRepository
+from app.modules.delivery.repository import InMemoryDeliveryRepository, SqlAlchemyDeliveryRepository
+from app.modules.menu.repository import InMemoryMenuRepository, SqlAlchemyMenuRepository
+from app.modules.orders.repository import InMemoryOrderRepository, SqlAlchemyOrderRepository
+from app.modules.users.repository import InMemoryUserRepository, SqlAlchemyUserRepository
+from app.modules.users.service import UserService
+
+PASSWORD = "password123"
+
+
+class SqlBackend:
+    def __init__(self):
+        engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(engine)
+        self.Session = sessionmaker(bind=engine, autoflush=False)
+        # Роли в PostgreSQL создаёт миграция; для SQLite — вручную.
+        with self.Session() as db:
+            db.add_all(models.Role(name=name) for name in Role.ALL)
+            db.commit()
+
+    def _with_session(self, repo_cls):
+        def provider():
+            db = self.Session()
+            try:
+                yield repo_cls(db)
+            finally:
+                db.close()
+        return provider
+
+    def overrides(self):
+        return {
+            container.get_auth_repository: self._with_session(SqlAlchemyAuthRepository),
+            container.get_user_repository: self._with_session(SqlAlchemyUserRepository),
+            container.get_menu_repository: self._with_session(SqlAlchemyMenuRepository),
+            container.get_order_repository: self._with_session(SqlAlchemyOrderRepository),
+            container.get_delivery_repository: self._with_session(SqlAlchemyDeliveryRepository),
+        }
+
+    def create_user(self, email, role=Role.STUDENT, password=PASSWORD):
+        with self.Session() as db:
+            return UserService(SqlAlchemyUserRepository(db)).create_user(email, password, role)
+
+    def stored_secrets(self, user_id):
+        """То, что реально лежит в БД: хеш пароля и хеши refresh-токенов."""
+        with self.Session() as db:
+            user = db.get(models.User, user_id)
+            tokens = db.query(models.RefreshToken).filter_by(user_id=user_id)
+            return user.password_hash, [t.token_hash for t in tokens]
+
+    def block_user(self, user_id):
+        with self.Session() as db:
+            db.get(models.User, user_id).is_blocked = True
+            db.commit()
+
+
+class MemoryBackend:
+    def __init__(self):
+        self.storage = InMemoryStorage()
+
+    def overrides(self):
+        s = self.storage
+        return {
+            container.get_auth_repository: lambda: InMemoryAuthRepository(s),
+            container.get_user_repository: lambda: InMemoryUserRepository(s),
+            container.get_menu_repository: lambda: InMemoryMenuRepository(s),
+            container.get_order_repository: lambda: InMemoryOrderRepository(s),
+            container.get_delivery_repository: lambda: InMemoryDeliveryRepository(s),
+        }
+
+    def create_user(self, email, role=Role.STUDENT, password=PASSWORD):
+        return UserService(InMemoryUserRepository(self.storage)).create_user(email, password, role)
+
+    def stored_secrets(self, user_id):
+        tokens = self.storage.refresh_tokens.values()
+        return (
+            self.storage.users[user_id].password_hash,
+            [t.token_hash for t in tokens if t.user_id == user_id],
+        )
+
+    def block_user(self, user_id):
+        self.storage.users[user_id].is_blocked = True
+
+
+def install(app, backend, redis):
+    """Подменяет репозитории и Redis; у каждого теста — свой счётчик лимитов."""
+    app.dependency_overrides.update(backend.overrides())
+    app.dependency_overrides[get_redis] = lambda: redis
+
+
+def register(client, email="student@sirius.ru", password=PASSWORD):
+    return client.post(
+        "/users/register",
+        json={"email": email, "password": password, "phone": "+79991234567"},
+    )
+
+
+def login(client, email, password=PASSWORD) -> dict:
+    """Возвращает пару токенов."""
+    r = client.post("/auth/login", json={"email": email, "password": password})
+    assert r.status_code == 200, r.json()
+    return r.json()
+
+
+def auth(client, email, password=PASSWORD) -> dict:
+    """Заголовок Authorization для пользователя."""
+    return {"Authorization": f"Bearer {login(client, email, password)['access_token']}"}
