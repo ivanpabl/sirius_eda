@@ -5,12 +5,14 @@ from fastapi import HTTPException
 
 from app.core.exceptions import (
     AccessDeniedError,
+    AuthenticationError,
     BusinessRuleViolation,
     DomainError,
     NotFoundError,
 )
 
 _STATUS_BY_ERROR: dict[type[DomainError], int] = {
+    AuthenticationError: 401,
     NotFoundError: 404,
     AccessDeniedError: 403,
     BusinessRuleViolation: 400,
@@ -23,4 +25,6 @@ def to_http_exception(error: DomainError) -> HTTPException:
         (code for cls, code in _STATUS_BY_ERROR.items() if isinstance(error, cls)),
         400,
     )
-    return HTTPException(status_code=status_code, detail=error.message)
+    # RFC 6750: ответ 401 для Bearer-схемы содержит WWW-Authenticate.
+    headers = {"WWW-Authenticate": "Bearer"} if status_code == 401 else None
+    return HTTPException(status_code=status_code, detail=error.message, headers=headers)

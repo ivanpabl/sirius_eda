@@ -1,21 +1,39 @@
 """
-Точка входа приложения. Выполняет инициализацию FastAPI,
-подключение модулей и создание таблиц базы данных.
+Точка входа приложения: инициализация FastAPI, настройки безопасности
+и подключение модулей. Схема БД создаётся миграциями: alembic upgrade head.
 """
 from fastapi import FastAPI
-from app.container import use_memory_backend
-from app.database import Base, engine
-from app.modules.users.router import router as users_router
-from app.modules.menu.router import router as menu_router
-from app.modules.orders.router import router as orders_router
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import settings
+from app.modules.auth.router import router as auth_router
 from app.modules.delivery.router import router as delivery_router
+from app.modules.menu.router import router as menu_router
+from app.modules.orders.router import kitchen_router
+from app.modules.orders.router import router as orders_router
+from app.modules.users.router import router as users_router
 
-if not use_memory_backend():
-    Base.metadata.create_all(bind=engine)
+# Secure by Default: в продакшене (DEBUG=False) Swagger, ReDoc и схема
+# OpenAPI не публикуются — структура API не раскрывается.
+app = FastAPI(
+    title="Sirius.Food API",
+    docs_url="/docs" if settings.DEBUG else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if settings.DEBUG else None,
+)
 
-app = FastAPI(title="Sirius.Food API")
+# CORS: только явно перечисленные домены (по умолчанию — ни одного).
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
+app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(users_router, prefix="/users", tags=["users"])
 app.include_router(menu_router, prefix="/menu", tags=["menu"])
 app.include_router(orders_router, prefix="/orders", tags=["orders"])
+app.include_router(kitchen_router, prefix="/kitchen", tags=["kitchen"])
 app.include_router(delivery_router, prefix="/delivery", tags=["delivery"])

@@ -2,19 +2,25 @@
 Composition root: единственное место, где выбираются конкретные
 реализации репозиториев и собираются слои.
 
-Бэкенд хранения задаётся переменной окружения REPOSITORY_BACKEND:
+Бэкенд хранения задаётся настройкой REPOSITORY_BACKEND (.env):
   * postgres (по умолчанию) — SQLAlchemy-репозитории;
   * memory — in-memory репозитории (СУБД не нужна).
 Роутеры и сервисы при смене бэкенда не меняются (принцип подстановки Лисков).
 """
-import os
 from collections.abc import Iterator
 
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.database import get_db
 from app.infrastructure.memory import InMemoryStorage
+from app.modules.auth.repository import (
+    AuthRepository,
+    InMemoryAuthRepository,
+    SqlAlchemyAuthRepository,
+)
+from app.modules.auth.service import AuthService
 from app.modules.delivery.repository import (
     DeliveryRepository,
     InMemoryDeliveryRepository,
@@ -40,7 +46,7 @@ from app.modules.users.repository import (
 )
 from app.modules.users.service import UserService
 
-REPOSITORY_BACKEND = os.getenv("REPOSITORY_BACKEND", "postgres").lower()
+REPOSITORY_BACKEND = settings.REPOSITORY_BACKEND.lower()
 
 memory_storage = InMemoryStorage()
 
@@ -55,6 +61,20 @@ def get_session() -> Iterator[Session | None]:
         yield None
     else:
         yield from get_db()
+
+
+# --- auth -------------------------------------------------------------------
+
+def get_auth_repository(db: Session | None = Depends(get_session)) -> AuthRepository:
+    if db is None:
+        return InMemoryAuthRepository(memory_storage)
+    return SqlAlchemyAuthRepository(db)
+
+
+def get_auth_service(
+    repository: AuthRepository = Depends(get_auth_repository),
+) -> AuthService:
+    return AuthService(repository)
 
 
 # --- orders -----------------------------------------------------------------
