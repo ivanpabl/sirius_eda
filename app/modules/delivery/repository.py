@@ -37,6 +37,10 @@ class DeliveryRepository(ABC):
         """Поиск доставки курьера в указанном статусе."""
 
     @abstractmethod
+    def list_courier_deliveries(self, courier_id: int) -> list[Delivery]:
+        """Все доставки курьера."""
+
+    @abstractmethod
     def add_delivery(self, order_id: int, courier_id: int, status: str) -> int:
         """Создание доставки (с фиксацией). Возвращает её id."""
 
@@ -84,6 +88,14 @@ class SqlAlchemyDeliveryRepository(DeliveryRepository):
         )
         return delivery_to_entity(row) if row else None
 
+    def list_courier_deliveries(self, courier_id: int) -> list[Delivery]:
+        rows = (
+            self.db.query(models.Delivery)
+            .filter(models.Delivery.courier_id == courier_id)
+            .order_by(models.Delivery.id)
+        )
+        return [delivery_to_entity(row) for row in rows]
+
     def add_delivery(self, order_id: int, courier_id: int, status: str) -> int:
         row = models.Delivery(order_id=order_id, courier_id=courier_id, status=status)
         self.db.add(row)
@@ -128,6 +140,13 @@ class InMemoryDeliveryRepository(DeliveryRepository):
             None,
         )
         return self.storage.copy(found)
+
+    def list_courier_deliveries(self, courier_id: int) -> list[Delivery]:
+        return [
+            self.storage.copy(d)
+            for d in self.storage.deliveries.values()
+            if d.courier_id == courier_id
+        ]
 
     def add_delivery(self, order_id: int, courier_id: int, status: str) -> int:
         delivery_id = self.storage.next_id("deliveries")

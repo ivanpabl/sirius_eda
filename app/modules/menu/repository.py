@@ -25,6 +25,10 @@ class MenuRepository(ABC):
         """Поиск блюда по названию."""
 
     @abstractmethod
+    def list_all(self) -> list[MenuItem]:
+        """Все блюда меню."""
+
+    @abstractmethod
     def add(self, name: str, price: float) -> MenuItem:
         """Создание доступного к заказу блюда (с фиксацией)."""
 
@@ -52,6 +56,10 @@ class SqlAlchemyMenuRepository(MenuRepository):
             .first()
         )
         return menu_item_to_entity(row) if row else None
+
+    def list_all(self) -> list[MenuItem]:
+        rows = self.db.query(models.MenuItem).order_by(models.MenuItem.id)
+        return [menu_item_to_entity(row) for row in rows]
 
     def add(self, name: str, price: float) -> MenuItem:
         row = models.MenuItem(name=name, price=price, is_available=True)
@@ -83,6 +91,9 @@ class InMemoryMenuRepository(MenuRepository):
             (i for i in self.storage.menu_items.values() if i.name == name), None
         )
         return self.storage.copy(found)
+
+    def list_all(self) -> list[MenuItem]:
+        return [self.storage.copy(i) for i in self.storage.menu_items.values()]
 
     def add(self, name: str, price: float) -> MenuItem:
         item_id = self.storage.next_id("menu_items")

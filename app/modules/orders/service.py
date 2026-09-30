@@ -3,13 +3,25 @@
 
 Импорты fastapi и sqlalchemy здесь запрещены: сервис зависит только
 от доменных сущностей, доменных исключений и абстракции OrderRepository.
+Здесь же — проверка прав на конкретный заказ (защита от IDOR): это
+бизнес-правило, его можно протестировать без HTTP и переиспользовать
+в CLI или фоновом воркере.
 """
+from app.core.entities import Order, OrderStatus, Role, User
 from app.core.exceptions import BusinessRuleViolation, NotFoundError
+from app.modules.orders.exceptions import (
+    AccessDeniedError,
+    OrderCannotBeCancelledError,
+    OrderNotFoundError,
+)
 from app.modules.orders.repository import OrderRepository
+
+# Заказы, которые видит кухня.
+KITCHEN_STATUSES = (OrderStatus.PROCESSING, OrderStatus.PAID)
 
 
 class OrderService:
-    """Бизнес-правила оформления заказов."""
+    """Бизнес-правила оформления и отмены заказов."""
 
     def __init__(self, repository: OrderRepository):
         # Внедрение зависимости через конструктор (DIP): сервису
@@ -19,6 +31,7 @@ class OrderService:
     def create_order(self, user_id: int, item_id: int, quantity: int) -> int:
         """
         Сценарий оформления заказа. Возвращает идентификатор заказа.
+        user_id — всегда id аутентифицированного пользователя (из JWT).
         Возбуждает DomainError при нарушении бизнес-правил.
         """
         user = self.repository.get_user_by_id(user_id)
@@ -40,6 +53,62 @@ class OrderService:
         self.repository.update_user_balance(user.id, user.balance - total_cost)
 
         # Делегирование сохранения инфраструктурному слою.
-        order_id = self.repository.save_order(user_id, item_id, quantity)
+        order_id = self.repository.save_order(user_id, item_id, quantity, total_cost)
         self.repository.commit()
         return order_id
+
+    def get_order(self, order_id: int, current_user: User) -> Order:
+        """Заказ видят его владелец, повар и администратор."""
+        order = self.repository.get_order(order_id)
+        if order is None:
+            raise OrderNotFoundError()
+        if order.user_id != current_user.id and not current_user.has_role(
+            Role.COOK, Role.ADMIN
+        ):
+            raise AccessDeniedError("Нет доступа к чужому заказу")
+        return order
+
+    def list_my_orders(self, current_user: User) -> list[Order]:
+        return self.repository.list_orders_by_user(current_user.id)
+
+    def get_kitchen_orders(self) -> list[Order]:
+        """Очередь кухни: заказы, которые ещё не доставлены и не отменены."""
+        return self.repository.list_orders_by_status(KITCHEN_STATUSES)
+
+    def confirm_order(self, order_id: int) -> Order:
+        """
+        Кухня подтверждает заказ: processing → paid. После этого заказ
+        можно передать курьеру, а отменить его уже нельзя.
+        """
+        order = self.repository.get_order(order_id)
+        if order is None:
+            raise OrderNotFoundError()
+        if order.status != OrderStatus.PROCESSING:
+            raise BusinessRuleViolation("Подтвердить можно только заказ в статусе processing")
+        self.repository.update_order_status(order.id, OrderStatus.PAID)
+        self.repository.commit()
+        order.status = OrderStatus.PAID
+        return order
+
+    def cancel_order(self, order_id: int, current_user: User) -> Order:
+        """
+        Отменяет заказ и возвращает деньги на баланс.
+        Проверяет, что заказ принадлежит текущему пользователю (или он админ).
+        Возбуждает OrderNotFoundError, AccessDeniedError, OrderCannotBeCancelledError.
+        """
+        order = self.repository.get_order(order_id)
+        if order is None:
+            raise OrderNotFoundError()
+        if order.user_id != current_user.id and not current_user.is_admin:
+            raise AccessDeniedError("Нельзя отменить чужой заказ")
+        if order.status != OrderStatus.PROCESSING:
+            raise OrderCannotBeCancelledError()
+
+        owner = self.repository.get_user_by_id(order.user_id)
+        if owner:
+            self.repository.update_user_balance(owner.id, owner.balance + order.total_cost)
+
+        self.repository.update_order_status(order.id, OrderStatus.CANCELLED)
+        self.repository.commit()
+        order.status = OrderStatus.CANCELLED
+        return order

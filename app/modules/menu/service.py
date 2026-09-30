@@ -13,6 +13,12 @@ class MenuService:
     def __init__(self, repository: MenuRepository):
         self.repository = repository
 
+    def list_items(self, only_available: bool = False) -> list[MenuItem]:
+        items = self.repository.list_all()
+        if only_available:
+            items = [item for item in items if item.is_available]
+        return items
+
     def create_item(self, name: str, price: float) -> MenuItem:
         """Добавление блюда. Название блюда должно быть уникальным."""
         if self.repository.get_by_name(name):

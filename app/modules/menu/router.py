@@ -5,14 +5,28 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.errors import to_http_exception
 from app.container import get_menu_service
+from app.core.dependencies import require_role
+from app.core.entities import Role
 from app.core.exceptions import DomainError
 from app.modules.menu.service import MenuService
-from app.schemas import MenuItemCreate, MenuItemUpdate
+from app.schemas import MenuItemCreate, MenuItemResponse, MenuItemUpdate
 
 router = APIRouter()
 
+# Изменять меню могут только повар и администратор.
+menu_editor = require_role(Role.COOK, Role.ADMIN)
 
-@router.post("/items")
+
+@router.get("/items", response_model=list[MenuItemResponse])
+def list_menu_items(
+    only_available: bool = False,
+    service: MenuService = Depends(get_menu_service),
+):
+    """Меню публично: чтение не требует входа."""
+    return service.list_items(only_available=only_available)
+
+
+@router.post("/items", dependencies=[Depends(menu_editor)])
 def create_menu_item(
     payload: MenuItemCreate,
     service: MenuService = Depends(get_menu_service),
@@ -38,7 +52,7 @@ def create_menu_item(
     return {"status": "success", "item_id": item.id}
 
 
-@router.patch("/items/{item_id}")
+@router.patch("/items/{item_id}", dependencies=[Depends(menu_editor)])
 def update_menu_item(
     item_id: int,
     payload: MenuItemUpdate,

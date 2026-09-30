@@ -2,7 +2,7 @@
 Слой бизнес-логики модуля delivery (круги 1–2 — Entities и Use Cases).
 Импорты fastapi и sqlalchemy здесь запрещены.
 """
-from app.core.entities import DeliveryStatus, OrderStatus
+from app.core.entities import Delivery, DeliveryStatus, OrderStatus, Role, User
 from app.core.exceptions import AccessDeniedError, BusinessRuleViolation, NotFoundError
 from app.modules.delivery.repository import DeliveryRepository
 
@@ -13,8 +13,22 @@ class DeliveryService:
     def __init__(self, repository: DeliveryRepository):
         self.repository = repository
 
-    def assign_courier(self, order_id: int, courier_id: int) -> int:
-        """Назначение курьера на заказ. Возвращает id созданной доставки."""
+    def assign_courier(
+        self, order_id: int, courier_id: int | None, current_user: User
+    ) -> int:
+        """
+        Назначение курьера на заказ. Возвращает id созданной доставки.
+        Курьер может взять заказ только себе; администратор назначает любого курьера.
+        """
+        if current_user.has_role(Role.COURIER):
+            if courier_id is not None and courier_id != current_user.id:
+                raise AccessDeniedError("Курьер может назначить доставку только себе")
+            courier_id = current_user.id
+        elif not current_user.is_admin:
+            raise AccessDeniedError("Недостаточно прав для назначения курьера")
+        elif courier_id is None:
+            raise BusinessRuleViolation("Укажите courier_id")
+
         order = self.repository.get_order_by_id(order_id)
         if not order:
             raise NotFoundError("Заказ не найден")
@@ -29,6 +43,9 @@ class DeliveryService:
         if not courier:
             raise NotFoundError("Курьер не найден")
 
+        if not courier.has_role(Role.COURIER):
+            raise BusinessRuleViolation("Пользователь не является курьером")
+
         if courier.is_blocked:
             raise AccessDeniedError("Курьер заблокирован и не может быть назначен")
 
@@ -42,11 +59,34 @@ class DeliveryService:
             status=DeliveryStatus.IN_PROGRESS,
         )
 
-    def complete_delivery(self, delivery_id: int) -> None:
+    def get_delivery(self, delivery_id: int, current_user: User) -> Delivery:
+        """
+        Проверка прав на объект (IDOR): доставку видят назначенный курьер,
+        автор заказа и администратор. Чужой курьер и чужой студент — 403.
+        """
+        delivery = self.repository.get_delivery_by_id(delivery_id)
+        if not delivery:
+            raise NotFoundError("Доставка не найдена")
+        if current_user.is_admin or delivery.courier_id == current_user.id:
+            return delivery
+        order = self.repository.get_order_by_id(delivery.order_id)
+        if order and order.user_id == current_user.id:
+            return delivery
+        raise AccessDeniedError("Нет доступа к чужой доставке")
+
+    def list_courier_deliveries(self, current_user: User) -> list[Delivery]:
+        """Курьер видит только свои доставки."""
+        return self.repository.list_courier_deliveries(current_user.id)
+
+    def complete_delivery(self, delivery_id: int, current_user: User) -> None:
         """Завершение доставки с переводом заказа в статус delivered."""
         delivery = self.repository.get_delivery_by_id(delivery_id)
         if not delivery:
             raise NotFoundError("Доставка не найдена")
+
+        # Завершить доставку может только назначенный на неё курьер (или админ).
+        if delivery.courier_id != current_user.id and not current_user.is_admin:
+            raise AccessDeniedError("Нельзя завершить чужую доставку")
 
         if delivery.status == DeliveryStatus.COMPLETED:
             raise BusinessRuleViolation("Доставка уже завершена")
