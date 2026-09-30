@@ -1,17 +1,13 @@
 """
 Модуль инициализации подключения к СУБД PostgreSQL.
 """
-import os
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import declarative_base, sessionmaker
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql+psycopg2://sirius:sirius@localhost:5432/sirius_food",
-)
+from app.core.config import settings
 
-# echo=True выводит SQL-логи (INSERT/UPDATE) в терминал.
-engine = create_engine(DATABASE_URL, echo=True)
+# echo=DEBUG: SQL-логи (INSERT/UPDATE) выводятся в терминал только в отладке.
+engine = create_engine(settings.DATABASE_URL, echo=settings.DEBUG)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
