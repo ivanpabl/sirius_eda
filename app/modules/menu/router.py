@@ -29,7 +29,7 @@ def list_menu_items(
     only_available: bool = False,
     service: MenuService = Depends(get_menu_service),
 ):
-    """Меню публично: чтение не требует входа."""
+    """Меню публично: чтение не требует входа. Кешируется (menu:all, 5 минут)."""
     return service.list_items(only_available=only_available)
 
 
@@ -44,7 +44,7 @@ def get_category_menu(
     only_available: bool = False,
     service: MenuService = Depends(get_menu_service),
 ):
-    """Блюда категории."""
+    """Блюда категории. Кешируется (menu:category:{id}, 10 минут)."""
     try:
         menu = service.get_category_menu(category_id, only_available=only_available)
     except DomainError as e:

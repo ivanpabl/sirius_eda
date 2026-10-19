@@ -1,6 +1,7 @@
 """
 Слой бизнес-логики модуля menu (круги 1–2 — Entities и Use Cases).
-Импорты fastapi и sqlalchemy здесь запрещены.
+Импорты fastapi, sqlalchemy и redis здесь запрещены: сервис не знает,
+пришли данные из PostgreSQL или из кеша, — кеш спрятан в репозитории.
 """
 from app.core.entities import Category, CategoryMenu, MenuItem
 from app.core.exceptions import BusinessRuleViolation, NotFoundError

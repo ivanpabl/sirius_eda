@@ -29,5 +29,11 @@ class Settings(BaseSettings):
     LOGIN_RATE_LIMIT: int = 5
     LOGIN_RATE_WINDOW: int = 60
 
+    # Кеширование меню (Cache-Aside на Redis), TTL в секундах.
+    # CACHE_ENABLED=False — аварийный выключатель (и замер baseline).
+    CACHE_ENABLED: bool = True
+    MENU_CACHE_TTL: int = 300
+    CATEGORY_CACHE_TTL: int = 600
+
 
 settings = Settings()

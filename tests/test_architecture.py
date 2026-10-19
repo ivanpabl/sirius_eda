@@ -12,6 +12,8 @@ MODULES = ["auth", "orders", "users", "menu", "delivery"]
 FORBIDDEN = {
     "fastapi", "sqlalchemy", "starlette", "jose", "app.models", "app.database",
     "app.core.dependencies",
+    # Кеш — деталь хранения (Repository); сервис о нём не знает.
+    "redis", "app.core.redis", "app.infrastructure.cache",
 }
 
 # Эндпоинты, доступные без входа. Всё остальное — только с токеном.

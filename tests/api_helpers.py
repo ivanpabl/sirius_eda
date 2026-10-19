@@ -6,6 +6,7 @@
 и in-memory. Роутеры и сервисы не меняются — подменяются только
 провайдеры репозиториев в composition root (принцип подстановки Лисков).
 """
+from fastapi import Depends
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -25,6 +26,16 @@ from app.modules.users.service import UserService
 PASSWORD = "password123"
 
 
+def _plain(repo_cls):
+    """Репозиторий без кеша: redis провайдеру передаётся, но не используется."""
+    return lambda db, redis: repo_cls(db)
+
+
+def _cached(repo_cls):
+    """Репозиторий меню с кешем — как в продакшене (container.with_menu_cache)."""
+    return lambda db, redis: container.with_menu_cache(repo_cls(db), redis)
+
+
 class SqlBackend:
     def __init__(self):
         engine = create_engine(
@@ -40,21 +51,21 @@ class SqlBackend:
             db.commit()
 
     def _with_session(self, repo_cls):
-        def provider():
+        def provider(redis=Depends(get_redis)):
             db = self.Session()
             try:
-                yield repo_cls(db)
+                yield repo_cls(db, redis)
             finally:
                 db.close()
         return provider
 
     def overrides(self):
         return {
-            container.get_auth_repository: self._with_session(SqlAlchemyAuthRepository),
-            container.get_user_repository: self._with_session(SqlAlchemyUserRepository),
-            container.get_menu_repository: self._with_session(SqlAlchemyMenuRepository),
-            container.get_order_repository: self._with_session(SqlAlchemyOrderRepository),
-            container.get_delivery_repository: self._with_session(SqlAlchemyDeliveryRepository),
+            container.get_auth_repository: self._with_session(_plain(SqlAlchemyAuthRepository)),
+            container.get_user_repository: self._with_session(_plain(SqlAlchemyUserRepository)),
+            container.get_menu_repository: self._with_session(_cached(SqlAlchemyMenuRepository)),
+            container.get_order_repository: self._with_session(_plain(SqlAlchemyOrderRepository)),
+            container.get_delivery_repository: self._with_session(_plain(SqlAlchemyDeliveryRepository)),
         }
 
     def create_user(self, email, role=Role.STUDENT, password=PASSWORD):
@@ -83,7 +94,9 @@ class MemoryBackend:
         return {
             container.get_auth_repository: lambda: InMemoryAuthRepository(s),
             container.get_user_repository: lambda: InMemoryUserRepository(s),
-            container.get_menu_repository: lambda: InMemoryMenuRepository(s),
+            container.get_menu_repository: lambda redis=Depends(get_redis): (
+                container.with_menu_cache(InMemoryMenuRepository(s), redis)
+            ),
             container.get_order_repository: lambda: InMemoryOrderRepository(s),
             container.get_delivery_repository: lambda: InMemoryDeliveryRepository(s),
         }

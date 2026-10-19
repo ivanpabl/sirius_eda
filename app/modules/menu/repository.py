@@ -3,16 +3,26 @@
 
 MenuRepository — абстрактный интерфейс; реализации:
   * SqlAlchemyMenuRepository — PostgreSQL через SQLAlchemy ORM;
-  * InMemoryMenuRepository — хранение в памяти.
+  * InMemoryMenuRepository — хранение в памяти;
+  * CachedMenuRepository — Cache-Aside на Redis поверх любой из них.
 """
 from abc import ABC, abstractmethod
+from dataclasses import asdict
 
 from sqlalchemy.orm import Session
 
 from app import models
 from app.core.entities import Category, CategoryMenu, MenuItem
+from app.infrastructure.cache import RedisCache
 from app.infrastructure.mappers import category_to_entity, menu_item_to_entity
 from app.infrastructure.memory import InMemoryStorage
+
+# Ключи кеша меню.
+MENU_ALL_KEY = "menu:all"
+
+
+def category_key(category_id: int) -> str:
+    return f"menu:category:{category_id}"
 
 
 class MenuRepository(ABC):
@@ -189,3 +199,103 @@ class InMemoryMenuRepository(MenuRepository):
         ]
         return CategoryMenu(category, items)
 
+
+def _items_from_cache(data: list[dict]) -> list[MenuItem]:
+    return [MenuItem(**item) for item in data]
+
+
+def _category_menu_from_cache(data: dict) -> CategoryMenu:
+    return CategoryMenu(Category(**data["category"]), _items_from_cache(data["items"]))
+
+
+class CachedMenuRepository(MenuRepository):
+    """
+    Cache-Aside поверх любой реализации MenuRepository (паттерн «Декоратор»).
+
+    Чтение меню целиком (menu:all, TTL 5 минут) и меню категории
+    (menu:category:{id}, TTL 10 минут) — сначала из Redis, при промахе из БД.
+    Запись — в БД, затем событийная инвалидация затронутых ключей. Сброс
+    после фиксации транзакции: иначе параллельный запрос мог бы успеть
+    положить в кеш ещё старые данные.
+
+    Сервис не знает о кеше: для него это обычный MenuRepository.
+    """
+
+    def __init__(
+        self,
+        inner: MenuRepository,
+        cache: RedisCache,
+        menu_ttl: int,
+        category_ttl: int,
+    ):
+        self.inner = inner
+        self.cache = cache
+        self.menu_ttl = menu_ttl
+        self.category_ttl = category_ttl
+
+    # --- чтение через кеш ---------------------------------------------------
+
+    def list_all(self) -> list[MenuItem]:
+        return self.cache.get_or_load(
+            MENU_ALL_KEY,
+            self.menu_ttl,
+            loader=self.inner.list_all,
+            dump=lambda items: [asdict(item) for item in items],
+            load=_items_from_cache,
+        )
+
+    def get_category_menu(self, category_id: int) -> CategoryMenu | None:
+        return self.cache.get_or_load(
+            category_key(category_id),
+            self.category_ttl,
+            loader=lambda: self.inner.get_category_menu(category_id),
+            dump=asdict,
+            load=_category_menu_from_cache,
+        )
+
+    def warm_up(self) -> int:
+        """Прогрев: заполнить menu:all из БД, не дожидаясь первого запроса."""
+        items = self.inner.list_all()
+        self.cache.set(MENU_ALL_KEY, self.menu_ttl, [asdict(item) for item in items])
+        return len(items)
+
+    # --- запись с инвалидацией ----------------------------------------------
+
+    def add(self, name: str, price: float, category_id: int | None = None) -> MenuItem:
+        item = self.inner.add(name, price, category_id)
+        self._invalidate(item.category_id)
+        return item
+
+    def update(self, item: MenuItem) -> MenuItem:
+        before = self.inner.get_by_id(item.id)
+        updated = self.inner.update(item)
+        # Блюдо могло переехать в другую категорию — сбрасываем обе.
+        self._invalidate(before.category_id if before else None, updated.category_id)
+        return updated
+
+    def add_category(self, name: str) -> Category:
+        # Новая категория пуста, а промахи (None) не кешируются — сбрасывать нечего.
+        return self.inner.add_category(name)
+
+    def _invalidate(self, *category_ids: int | None) -> None:
+        keys = {MENU_ALL_KEY}
+        keys.update(category_key(c) for c in category_ids if c is not None)
+        self.cache.invalidate(*keys)
+
+    # --- точечные чтения — напрямую из БД -----------------------------------
+    # Они нужны для проверок перед записью; устаревшие данные здесь недопустимы.
+
+    def get_by_id(self, item_id: int) -> MenuItem | None:
+        return self.inner.get_by_id(item_id)
+
+    def get_by_name(self, name: str) -> MenuItem | None:
+        return self.inner.get_by_name(name)
+
+    def get_category(self, category_id: int) -> Category | None:
+        return self.inner.get_category(category_id)
+
+    def get_category_by_name(self, name: str) -> Category | None:
+        return self.inner.get_category_by_name(name)
+
+    def list_categories(self) -> list[Category]:
+        return self.inner.list_categories()

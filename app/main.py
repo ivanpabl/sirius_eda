@@ -2,10 +2,16 @@
 Точка входа приложения: инициализация FastAPI, настройки безопасности
 и подключение модулей. Схема БД создаётся миграциями: alembic upgrade head.
 """
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import container
 from app.core.config import settings
+from app.core.redis import get_redis
+from app.database import SessionLocal
 from app.modules.auth.router import router as auth_router
 from app.modules.delivery.router import router as delivery_router
 from app.modules.menu.router import router as menu_router
@@ -13,10 +19,40 @@ from app.modules.orders.router import kitchen_router
 from app.modules.orders.router import router as orders_router
 from app.modules.users.router import router as users_router
 
+# Логгер uvicorn: сообщение о прогреве видно в консоли при старте.
+logger = logging.getLogger("uvicorn.error")
+
+
+def warm_up_menu_cache() -> None:
+    """
+    Прогрев кеша: menu:all заполняется при старте, и первый же запрос
+    после деплоя или перезапуска Redis не идёт в PostgreSQL.
+    Ошибка прогрева не мешает старту: кеш заполнится при первом промахе.
+    """
+    if not settings.CACHE_ENABLED or container.use_memory_backend():
+        return
+    try:
+        with SessionLocal() as db:
+            repository = container.with_menu_cache(
+                container.SqlAlchemyMenuRepository(db), get_redis()
+            )
+            count = repository.warm_up()
+        logger.info("Кеш меню прогрет: %s блюд", count)
+    except Exception:
+        logger.exception("Прогрев кеша меню не удался")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    warm_up_menu_cache()
+    yield
+
+
 # Secure by Default: в продакшене (DEBUG=False) Swagger, ReDoc и схема
 # OpenAPI не публикуются — структура API не раскрывается.
 app = FastAPI(
     title="Sirius.Food API",
+    lifespan=lifespan,
     docs_url="/docs" if settings.DEBUG else None,
     redoc_url=None,
     openapi_url="/openapi.json" if settings.DEBUG else None,

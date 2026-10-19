@@ -10,10 +10,13 @@ Composition root: единственное место, где выбираютс
 from collections.abc import Iterator
 
 from fastapi import Depends
+from redis import Redis
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.redis import get_redis
 from app.database import get_db
+from app.infrastructure.cache import RedisCache
 from app.infrastructure.memory import InMemoryStorage
 from app.modules.auth.repository import (
     AuthRepository,
@@ -28,6 +31,7 @@ from app.modules.delivery.repository import (
 )
 from app.modules.delivery.service import DeliveryService
 from app.modules.menu.repository import (
+    CachedMenuRepository,
     InMemoryMenuRepository,
     MenuRepository,
     SqlAlchemyMenuRepository,
@@ -107,10 +111,27 @@ def get_user_service(
 
 # --- menu -------------------------------------------------------------------
 
-def get_menu_repository(db: Session | None = Depends(get_session)) -> MenuRepository:
+def with_menu_cache(repository: MenuRepository, redis: Redis) -> MenuRepository:
+    """Оборачивает репозиторий меню кешем (Cache-Aside), если кеш включён."""
+    if not settings.CACHE_ENABLED:
+        return repository
+    return CachedMenuRepository(
+        repository,
+        RedisCache(redis),
+        menu_ttl=settings.MENU_CACHE_TTL,
+        category_ttl=settings.CATEGORY_CACHE_TTL,
+    )
+
+
+def get_menu_repository(
+    db: Session | None = Depends(get_session),
+    redis: Redis = Depends(get_redis),
+) -> MenuRepository:
     if db is None:
-        return InMemoryMenuRepository(memory_storage)
-    return SqlAlchemyMenuRepository(db)
+        repository = InMemoryMenuRepository(memory_storage)
+    else:
+        repository = SqlAlchemyMenuRepository(db)
+    return with_menu_cache(repository, redis)
 
 
 def get_menu_service(
