@@ -1,0 +1,3 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+GET,/menu/items,HTTPError('500 Server Error: Internal Server Error for url: /menu/items'),71,2026-10-19T12:28:46Z,2026-10-19T12:29:42Z
+GET,/menu/categories/[id],HTTPError('500 Server Error: Internal Server Error for url: /menu/categories/[id]'),14,2026-10-19T12:29:12Z,2026-10-19T12:29:42Z

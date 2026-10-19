@@ -1,0 +1,10 @@
+{
+  "mode": "cached",
+  "users": 500,
+  "workers": 4,
+  "spawn_rate": 10,
+  "run_time": "150s",
+  "pg_transactions": 32,
+  "redis_hits": 175961,
+  "redis_misses": 20
+}
