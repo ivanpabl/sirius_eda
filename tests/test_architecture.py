@@ -6,7 +6,6 @@ import ast
 from pathlib import Path
 
 import pytest
-from fastapi.routing import APIRoute
 
 MODULES_DIR = Path(__file__).resolve().parents[1] / "app" / "modules"
 MODULES = ["auth", "orders", "users", "menu", "delivery"]
@@ -59,22 +58,32 @@ def test_router_does_not_touch_database(module):
     assert not any(name.startswith("sqlalchemy") for name in imports)
 
 
-def _depends_on(dependant, target) -> bool:
-    return any(
-        d.call is target or _depends_on(d, target) for d in dependant.dependencies
-    )
-
-
 def test_every_non_public_route_requires_authentication():
-    from app.core.dependencies import get_current_user
+    """
+    Эндпоинт, зависящий от get_current_user (а значит, от OAuth2PasswordBearer),
+    получает в OpenAPI-схеме блок security. Схема — публичный API FastAPI,
+    в отличие от внутреннего устройства app.routes, которое меняется между версиями.
+    """
     from app.main import app
 
+    operations = [
+        (method.upper(), path, operation)
+        for path, methods in app.openapi()["paths"].items()
+        for method, operation in methods.items()
+    ]
+    # Защита от «пустого» прохождения: маршруты действительно найдены.
+    assert len(operations) > 20
+
     unprotected = [
-        (method, route.path)
-        for route in app.routes
-        if isinstance(route, APIRoute)
-        for method in route.methods
-        if (method, route.path) not in PUBLIC_ROUTES
-        and not _depends_on(route.dependant, get_current_user)
+        (method, path)
+        for method, path, operation in operations
+        if (method, path) not in PUBLIC_ROUTES and not operation.get("security")
     ]
     assert not unprotected, f"эндпоинты без аутентификации: {unprotected}"
+
+    public_with_auth = [
+        (method, path)
+        for method, path, operation in operations
+        if (method, path) in PUBLIC_ROUTES and operation.get("security")
+    ]
+    assert not public_with_auth, f"публичные эндпоинты требуют токен: {public_with_auth}"
