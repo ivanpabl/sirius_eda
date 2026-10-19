@@ -32,7 +32,7 @@
 | Валидация входных данных | Pydantic v2 (`EmailStr` через `email-validator`) |
 | ORM и доступ к БД | SQLAlchemy 2.x, драйвер `psycopg2` |
 | СУБД | PostgreSQL 15 (Docker) |
-| Redis | поднимается в `docker-compose.yml`, приложение его пока не использует |
+| Redis | rate limiting (лабораторная № 3) и кеш меню Cache-Aside (лабораторная № 4) |
 | Тесты | pytest, `fastapi.testclient`, SQLite в памяти |
 
 ## 3. Архитектурный стиль
@@ -193,6 +193,9 @@ ValueError
 | menu | `MenuRepository` | `SqlAlchemyMenuRepository` | `InMemoryMenuRepository` |
 | orders | `OrderRepository` | `SqlAlchemyOrderRepository` | `InMemoryOrderRepository` |
 | delivery | `DeliveryRepository` | `SqlAlchemyDeliveryRepository` | `InMemoryDeliveryRepository` |
+
+Для меню есть четвёртая реализация — `CachedMenuRepository`: декоратор поверх любой
+из двух, добавляющий кеш Redis (Cache-Aside). Подробнее — в README лабораторной № 4.
 
 Методы интерфейсов:
 
