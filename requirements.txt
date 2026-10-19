@@ -17,3 +17,6 @@ pytest>=8.0
 httpx>=0.27
 # lua — для redis.lock() (защита от cache stampede) в тестах.
 fakeredis[lua]>=2.23
+# Нагрузочное тестирование и графики «до/после» (лабораторная № 4).
+locust>=2.24
+matplotlib>=3.8
