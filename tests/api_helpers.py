@@ -12,7 +12,7 @@ from sqlalchemy.pool import StaticPool
 
 from app import container, models
 from app.core.entities import Role
-from app.core.rate_limit import get_redis
+from app.core.redis import get_redis
 from app.database import Base
 from app.infrastructure.memory import InMemoryStorage
 from app.modules.auth.repository import InMemoryAuthRepository, SqlAlchemyAuthRepository

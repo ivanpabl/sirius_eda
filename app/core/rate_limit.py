@@ -6,21 +6,14 @@ Rate limiting на Redis (фиксированное окно).
 запросами на разные реплики.
 """
 import logging
-from functools import lru_cache
 
 from fastapi import Depends, HTTPException, Request
 from redis import Redis
 from redis.exceptions import RedisError
 
-from app.core.config import settings
+from app.core.redis import get_redis
 
 logger = logging.getLogger(__name__)
-
-
-@lru_cache
-def get_redis() -> Redis:
-    """Клиент Redis (один на процесс). В тестах подменяется через dependency_overrides."""
-    return Redis.from_url(settings.REDIS_URL, socket_timeout=1, socket_connect_timeout=1)
 
 
 def rate_limit(max_requests: int = 5, window: int = 60, scope: str | None = None):
