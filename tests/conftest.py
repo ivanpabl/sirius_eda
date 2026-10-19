@@ -90,3 +90,29 @@ def client(backend, redis):
         yield TestClient(app)
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def staff(client, backend):
+    """Повар, курьер и администратор (через API их создать нельзя)."""
+    from tests.api_helpers import auth
+
+    backend.create_user("cook@sirius.ru", Role.COOK)
+    backend.create_user("courier@sirius.ru", Role.COURIER)
+    backend.create_user("admin@sirius.ru", Role.ADMIN)
+    return {
+        "cook": auth(client, "cook@sirius.ru"),
+        "courier": auth(client, "courier@sirius.ru"),
+        "admin": auth(client, "admin@sirius.ru"),
+    }
+
+
+@pytest.fixture
+def student(client):
+    """Студент student@sirius.ru (id=1), зарегистрированный через API."""
+    from tests.api_helpers import auth, register
+
+    assert register(client).json() == {
+        "status": "success", "user_id": 1, "email": "student@sirius.ru",
+    }
+    return auth(client, "student@sirius.ru")

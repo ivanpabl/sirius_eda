@@ -9,7 +9,14 @@ from app.core.dependencies import require_role
 from app.core.entities import Role
 from app.core.exceptions import DomainError
 from app.modules.menu.service import MenuService
-from app.schemas import MenuItemCreate, MenuItemResponse, MenuItemUpdate
+from app.schemas import (
+    CategoryCreate,
+    CategoryMenuResponse,
+    CategoryResponse,
+    MenuItemCreate,
+    MenuItemResponse,
+    MenuItemUpdate,
+)
 
 router = APIRouter()
 
@@ -24,6 +31,36 @@ def list_menu_items(
 ):
     """Меню публично: чтение не требует входа."""
     return service.list_items(only_available=only_available)
+
+
+@router.get("/categories", response_model=list[CategoryResponse])
+def list_categories(service: MenuService = Depends(get_menu_service)):
+    return service.list_categories()
+
+
+@router.get("/categories/{category_id}", response_model=CategoryMenuResponse)
+def get_category_menu(
+    category_id: int,
+    only_available: bool = False,
+    service: MenuService = Depends(get_menu_service),
+):
+    """Блюда категории."""
+    try:
+        menu = service.get_category_menu(category_id, only_available=only_available)
+    except DomainError as e:
+        raise to_http_exception(e)
+    return {"id": menu.category.id, "name": menu.category.name, "items": menu.items}
+
+
+@router.post("/categories", response_model=CategoryResponse, dependencies=[Depends(menu_editor)])
+def create_category(
+    payload: CategoryCreate,
+    service: MenuService = Depends(get_menu_service),
+):
+    try:
+        return service.create_category(payload.name)
+    except DomainError as e:
+        raise to_http_exception(e)
 
 
 @router.post("/items", dependencies=[Depends(menu_editor)])
@@ -45,7 +82,9 @@ def create_menu_item(
         )
 
     try:
-        item = service.create_item(name=payload.name, price=payload.price)
+        item = service.create_item(
+            name=payload.name, price=payload.price, category_id=payload.category_id
+        )
     except DomainError as e:
         raise to_http_exception(e)
 
@@ -71,6 +110,7 @@ def update_menu_item(
             name=payload.name,
             price=payload.price,
             is_available=payload.is_available,
+            category_id=payload.category_id,
         )
     except DomainError as e:
         raise to_http_exception(e)

@@ -48,6 +48,15 @@ class RefreshToken(Base):
     is_revoked = Column(Boolean, default=False, server_default="false", nullable=False)
 
 
+class Category(Base):
+    """Категория меню."""
+
+    __tablename__ = "categories"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(100), unique=True, nullable=False)
+
+
 class MenuItem(Base):
     __tablename__ = "menu_items"
 
@@ -55,6 +64,8 @@ class MenuItem(Base):
     name = Column(String, nullable=False)
     price = Column(Float, nullable=False)
     is_available = Column(Boolean, default=True)
+    # Блюдо может быть без категории (блюда из лабораторных № 2–3).
+    category_id = Column(Integer, ForeignKey("categories.id"), nullable=True, index=True)
 
 
 class Order(Base):

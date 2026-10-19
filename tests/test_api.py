@@ -9,27 +9,6 @@ from app.core.entities import Role
 from tests.api_helpers import auth, register
 
 
-@pytest.fixture
-def staff(client, backend):
-    """Повар, курьер и администратор (через API их создать нельзя)."""
-    backend.create_user("cook@sirius.ru", Role.COOK)
-    backend.create_user("courier@sirius.ru", Role.COURIER)
-    backend.create_user("admin@sirius.ru", Role.ADMIN)
-    return {
-        "cook": auth(client, "cook@sirius.ru"),
-        "courier": auth(client, "courier@sirius.ru"),
-        "admin": auth(client, "admin@sirius.ru"),
-    }
-
-
-@pytest.fixture
-def student(client):
-    assert register(client).json() == {
-        "status": "success", "user_id": 1, "email": "student@sirius.ru",
-    }
-    return auth(client, "student@sirius.ru")
-
-
 def test_full_order_flow(client, student, staff):
     assert client.post("/users/1/topup", params={"amount": 1000}, headers=student).json() == {
         "status": "success", "new_balance": 1000.0,
@@ -157,7 +136,7 @@ def test_menu_errors(client, staff):
     assert client.patch("/menu/items/99", json={"price": 300}, headers=cook).status_code == 404
     # Чтение меню публично.
     assert client.get("/menu/items").json() == [
-        {"id": 1, "name": "Плов", "price": 300, "is_available": True},
+        {"id": 1, "name": "Плов", "price": 300, "is_available": True, "category_id": None},
     ]
 
 

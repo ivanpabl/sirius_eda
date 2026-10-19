@@ -64,12 +64,14 @@ class TokenPair(BaseModel):
 class MenuItemCreate(BaseModel):
     name: str
     price: float
+    category_id: int | None = None
 
 
 class MenuItemUpdate(BaseModel):
     name: str | None = None
     price: float | None = None
     is_available: bool | None = None
+    category_id: int | None = None
 
 
 class MenuItemResponse(BaseModel):
@@ -79,6 +81,24 @@ class MenuItemResponse(BaseModel):
     name: str
     price: float
     is_available: bool
+    category_id: int | None = None
+
+
+class CategoryCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+
+
+class CategoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+class CategoryMenuResponse(BaseModel):
+    id: int
+    name: str
+    items: list[MenuItemResponse]
 
 
 class OrderCreate(BaseModel):

@@ -54,11 +54,28 @@ class User:
 
 
 @dataclass
+class Category:
+    """Категория меню: супы, горячее, напитки…"""
+
+    id: int
+    name: str
+
+
+@dataclass
 class MenuItem:
     id: int
     name: str
     price: float
     is_available: bool = True
+    category_id: int | None = None
+
+
+@dataclass
+class CategoryMenu:
+    """Категория вместе с её блюдами (ответ GET /menu/categories/{id})."""
+
+    category: Category
+    items: list[MenuItem] = field(default_factory=list)
 
 
 @dataclass

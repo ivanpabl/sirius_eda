@@ -22,6 +22,8 @@ PUBLIC_ROUTES = {
     ("POST", "/auth/logout"),
     ("POST", "/users/register"),
     ("GET", "/menu/items"),
+    ("GET", "/menu/categories"),
+    ("GET", "/menu/categories/{category_id}"),
 }
 
 

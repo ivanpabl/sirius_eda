@@ -26,7 +26,12 @@ def menu_item_to_entity(row: models.MenuItem) -> entities.MenuItem:
         name=row.name,
         price=row.price,
         is_available=row.is_available,
+        category_id=row.category_id,
     )
+
+
+def category_to_entity(row: models.Category) -> entities.Category:
+    return entities.Category(id=row.id, name=row.name)
 
 
 def order_to_entity(row: models.Order) -> entities.Order:
