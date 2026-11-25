@@ -7,6 +7,8 @@ os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["REPOSITORY_BACKEND"] = "memory"
 os.environ["DEBUG"] = "False"
 os.environ["ALLOWED_ORIGINS"] = '["https://sirius-food.ru"]'
+# Доставка в процессе; через gRPC — tests/test_delivery_grpc.py со своим сервером.
+os.environ["DELIVERY_BACKEND"] = "local"
 
 import pytest
 

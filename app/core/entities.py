@@ -88,6 +88,24 @@ class Order:
     # Сумма, списанная при оформлении: возврат при отмене не зависит от
     # последующих изменений цены в меню.
     total_cost: float = 0.0
+    # Время оформления (UTC): по нему Celery Beat считает статистику за день.
+    created_at: datetime | None = None
+
+
+@dataclass
+class OrderPlaced:
+    """
+    Доменное событие «заказ оформлен». Всё, что нужно для чека и уведомлений,
+    без обращения к БД: фоновая задача получает его в аргументах (JSON).
+    """
+
+    order_id: int
+    user_id: int
+    email: str
+    phone: str | None
+    item_name: str
+    quantity: int
+    total_cost: float
 
 
 @dataclass

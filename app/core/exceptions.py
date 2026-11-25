@@ -56,3 +56,10 @@ class TokenReuseError(AuthenticationError):
         message: str = "Refresh-токен уже использован. Все сессии пользователя завершены",
     ):
         super().__init__(message)
+
+
+class ServiceUnavailableError(DomainError):
+    """
+    Внешний сервис (например, микросервис доставки) недоступен или не ответил
+    вовремя (→ 503). Повторить запрос позже — нормальная реакция клиента.
+    """

@@ -42,6 +42,7 @@ def order_to_entity(row: models.Order) -> entities.Order:
         quantity=row.quantity,
         status=row.status,
         total_cost=row.total_cost,
+        created_at=row.created_at,
     )
 
 

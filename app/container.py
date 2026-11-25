@@ -24,6 +24,8 @@ from app.modules.auth.repository import (
     SqlAlchemyAuthRepository,
 )
 from app.modules.auth.service import AuthService
+from app.modules.delivery.gateway import DeliveryGateway
+from app.modules.delivery.grpc_client import DeliveryGrpcClient, get_delivery_channel
 from app.modules.delivery.repository import (
     DeliveryRepository,
     InMemoryDeliveryRepository,
@@ -37,6 +39,7 @@ from app.modules.menu.repository import (
     SqlAlchemyMenuRepository,
 )
 from app.modules.menu.service import MenuService
+from app.modules.orders.notifier import InlineOrderNotifier, OrderNotifier
 from app.modules.orders.repository import (
     InMemoryOrderRepository,
     OrderRepository,
@@ -49,6 +52,7 @@ from app.modules.users.repository import (
     UserRepository,
 )
 from app.modules.users.service import UserService
+from app.tasks.orders import CeleryOrderNotifier
 
 REPOSITORY_BACKEND = settings.REPOSITORY_BACKEND.lower()
 
@@ -89,10 +93,18 @@ def get_order_repository(db: Session | None = Depends(get_session)) -> OrderRepo
     return SqlAlchemyOrderRepository(db)
 
 
+def get_order_notifier() -> OrderNotifier:
+    """Чек и уведомления: в очередь Celery или прямо в запросе (baseline)."""
+    if settings.BACKGROUND_TASKS_ENABLED:
+        return CeleryOrderNotifier()
+    return InlineOrderNotifier()
+
+
 def get_order_service(
     repository: OrderRepository = Depends(get_order_repository),
+    notifier: OrderNotifier = Depends(get_order_notifier),
 ) -> OrderService:
-    return OrderService(repository)
+    return OrderService(repository, notifier)
 
 
 # --- users ------------------------------------------------------------------
@@ -150,7 +162,18 @@ def get_delivery_repository(
     return SqlAlchemyDeliveryRepository(db)
 
 
+def use_delivery_microservice() -> bool:
+    return settings.DELIVERY_BACKEND.lower() == "grpc"
+
+
 def get_delivery_service(
     repository: DeliveryRepository = Depends(get_delivery_repository),
-) -> DeliveryService:
+) -> DeliveryGateway:
+    """
+    Strangler Fig: сценарии доставки выполняет микросервис (grpc) или, для
+    отката, старый код в процессе монолита (local). В режиме grpc репозиторий
+    не используется: сессия SQLAlchemy ленивая и соединения с БД не открывает.
+    """
+    if use_delivery_microservice():
+        return DeliveryGrpcClient(get_delivery_channel())
     return DeliveryService(repository)

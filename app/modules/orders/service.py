@@ -6,14 +6,19 @@
 Здесь же — проверка прав на конкретный заказ (защита от IDOR): это
 бизнес-правило, его можно протестировать без HTTP и переиспользовать
 в CLI или фоновом воркере.
+
+Celery сервис тоже не импортирует: чек и уведомления он заказывает через
+порт OrderNotifier, а как они выполняются (очередь или прямо в запросе),
+решает composition root.
 """
-from app.core.entities import Order, OrderStatus, Role, User
+from app.core.entities import Order, OrderPlaced, OrderStatus, Role, User
 from app.core.exceptions import BusinessRuleViolation, NotFoundError
 from app.modules.orders.exceptions import (
     AccessDeniedError,
     OrderCannotBeCancelledError,
     OrderNotFoundError,
 )
+from app.modules.orders.notifier import NullOrderNotifier, OrderNotifier
 from app.modules.orders.repository import OrderRepository
 
 # Заказы, которые видит кухня.
@@ -23,10 +28,13 @@ KITCHEN_STATUSES = (OrderStatus.PROCESSING, OrderStatus.PAID)
 class OrderService:
     """Бизнес-правила оформления и отмены заказов."""
 
-    def __init__(self, repository: OrderRepository):
+    def __init__(self, repository: OrderRepository, notifier: OrderNotifier | None = None):
         # Внедрение зависимости через конструктор (DIP): сервису
         # неважно, какая реализация репозитория ему передана.
         self.repository = repository
+        # Как выполняются чек и уведомления (очередь Celery или прямо
+        # в запросе), сервис тоже не знает.
+        self.notifier = notifier or NullOrderNotifier()
 
     def create_order(self, user_id: int, item_id: int, quantity: int) -> int:
         """
@@ -55,6 +63,21 @@ class OrderService:
         # Делегирование сохранения инфраструктурному слою.
         order_id = self.repository.save_order(user_id, item_id, quantity, total_cost)
         self.repository.commit()
+
+        # Бизнес-правило «после оформления — чек и уведомление клиенту».
+        # Только после commit: откат транзакции не должен оставить чек
+        # и письмо о заказе, которого нет.
+        self.notifier.order_placed(
+            OrderPlaced(
+                order_id=order_id,
+                user_id=user.id,
+                email=user.email,
+                phone=user.phone,
+                item_name=item.name,
+                quantity=quantity,
+                total_cost=total_cost,
+            )
+        )
         return order_id
 
     def get_order(self, order_id: int, current_user: User) -> Order:

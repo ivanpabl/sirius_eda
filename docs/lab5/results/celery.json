@@ -1,0 +1,23 @@
+{
+  "mode": "celery",
+  "sequential": {
+    "count": 20,
+    "mean_ms": 22.7,
+    "p50_ms": 24.9,
+    "p95_ms": 25.9,
+    "max_ms": 27.0,
+    "receipt_ready_p50_ms": 2029.8
+  },
+  "concurrent": {
+    "count": 2089,
+    "mean_ms": 191.5,
+    "p50_ms": 183.7,
+    "p95_ms": 285.7,
+    "max_ms": 1008.4,
+    "users": 20,
+    "duration_s": 20.1,
+    "rps": 104.1,
+    "errors": 0
+  },
+  "queue_drain_s": 115.2
+}

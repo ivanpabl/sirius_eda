@@ -8,3 +8,7 @@ __pycache__/
 .env
 # Логи сервера при нагрузочных замерах (трассировки ошибок baseline — мегабайты).
 docs/lab4/results/*/*_uvicorn.log
+# Лабораторная № 5: чеки и outbox заглушек внешних сервисов, состояние Celery Beat.
+var/
+celerybeat-schedule*
+.zcode

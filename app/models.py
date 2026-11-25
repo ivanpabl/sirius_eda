@@ -3,7 +3,7 @@
 
 Схема БД управляется миграциями Alembic (каталог alembic/).
 """
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, func
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -77,6 +77,10 @@ class Order(Base):
     quantity = Column(Integer, nullable=False)
     status = Column(String, default="processing")
     total_cost = Column(Float, nullable=False, default=0.0, server_default="0")
+    # Время оформления: по нему считается статистика за день (Celery Beat).
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+    )
 
     user = relationship("User")
     item = relationship("MenuItem")
@@ -92,3 +96,23 @@ class Delivery(Base):
 
     order = relationship("Order")
     courier = relationship("User")
+
+
+class TaskLog(Base):
+    """
+    Журнал фоновых задач (лабораторная № 5): чем закончилась каждая попытка.
+    Старые записи удаляет периодическая задача Celery Beat.
+    """
+
+    __tablename__ = "task_logs"
+
+    id = Column(Integer, primary_key=True)
+    task_id = Column(String(64), nullable=False, index=True)
+    task_name = Column(String(100), nullable=False)
+    order_id = Column(Integer, nullable=True, index=True)
+    # success, skipped, retry, failed (ушла в DLQ).
+    status = Column(String(20), nullable=False)
+    detail = Column(String(500), nullable=True)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+    )

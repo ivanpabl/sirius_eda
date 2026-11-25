@@ -1,13 +1,18 @@
 """
 Слой бизнес-логики модуля delivery (круги 1–2 — Entities и Use Cases).
-Импорты fastapi и sqlalchemy здесь запрещены.
+Импорты fastapi, sqlalchemy и grpc здесь запрещены.
+
+После выноса доставки в микросервис (лабораторная № 6) этот класс работает
+внутри delivery_server.py. В монолите он остаётся реализацией порта
+DeliveryGateway для режима DELIVERY_BACKEND=local (откат по Strangler Fig).
 """
 from app.core.entities import Delivery, DeliveryStatus, OrderStatus, Role, User
 from app.core.exceptions import AccessDeniedError, BusinessRuleViolation, NotFoundError
+from app.modules.delivery.gateway import DeliveryGateway
 from app.modules.delivery.repository import DeliveryRepository
 
 
-class DeliveryService:
+class DeliveryService(DeliveryGateway):
     """Бизнес-правила назначения курьеров и завершения доставок."""
 
     def __init__(self, repository: DeliveryRepository):

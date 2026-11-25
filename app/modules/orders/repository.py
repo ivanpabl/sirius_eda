@@ -7,6 +7,7 @@ OrderRepository — абстрактный интерфейс (порт), от �
   * InMemoryOrderRepository — хранение в памяти (тесты, демо-режим).
 """
 from abc import ABC, abstractmethod
+from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -165,6 +166,7 @@ class InMemoryOrderRepository(OrderRepository):
             quantity=quantity,
             total_cost=total_cost,
             status=OrderStatus.PROCESSING,
+            created_at=datetime.now(timezone.utc),
         )
         return order_id
 

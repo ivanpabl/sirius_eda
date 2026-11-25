@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+// Контракт микросервиса доставки (лабораторная № 6) — единственный источник
+// правды для сервера (delivery_server.py) и клиента в монолите
+// (app/modules/delivery/grpc_client.py). Python-код генерирует
+// scripts/gen_proto.sh → delivery_pb2.py, delivery_pb2_grpc.py.
+//
+// Совместимость: номера полей не меняются и не переиспользуются. Новое поле —
+// новый номер; старый клиент его просто не увидит.
+package delivery;
+
+service DeliveryService {
+  // Назначение курьера на заказ.
+  rpc AssignCourier(AssignCourierRequest) returns (AssignCourierResponse);
+
+  // Завершение доставки (заказ переходит в статус delivered).
+  rpc CompleteDelivery(CompleteDeliveryRequest) returns (CompleteDeliveryResponse);
+
+  // Информация о доставке.
+  rpc GetDelivery(GetDeliveryRequest) returns (DeliveryInfo);
+
+  // Доставки курьера (GET /delivery/my).
+  rpc ListCourierDeliveries(ListCourierDeliveriesRequest) returns (ListCourierDeliveriesResponse);
+
+  // Server streaming: трекинг доставки. Сервер присылает текущий статус и
+  // каждое его изменение; поток закрывается, когда доставка завершена или отменена.
+  rpc TrackDelivery(TrackDeliveryRequest) returns (stream DeliveryStatus);
+
+  // Bidirectional streaming: чат клиента и курьера по доставке.
+  // Кто пишет и в какую доставку — в метаданных вызова:
+  // x-user-id, x-user-role, x-delivery-id.
+  rpc ChatWithCourier(stream ChatMessage) returns (stream ChatMessage);
+}
+
+// Кто выполняет действие. Токен проверяет монолит (API Gateway), сюда
+// приходит уже установленная личность; права на объект (IDOR) проверяет
+// микросервис — это бизнес-правило доставки.
+message Actor {
+  int32 id = 1;
+  string role = 2;
+}
+
+// --- AssignCourier ---
+message AssignCourierRequest {
+  Actor actor = 1;
+  int32 order_id = 2;
+  // Курьер назначает себя сам (поле не задано); администратор указывает курьера.
+  optional int32 courier_id = 3;
+}
+
+message AssignCourierResponse {
+  int32 delivery_id = 1;
+  string status = 2;
+}
+
+// --- CompleteDelivery ---
+message CompleteDeliveryRequest {
+  Actor actor = 1;
+  int32 delivery_id = 2;
+}
+
+message CompleteDeliveryResponse {
+  string status = 1;
+}
+
+// --- GetDelivery / ListCourierDeliveries ---
+message GetDeliveryRequest {
+  Actor actor = 1;
+  int32 delivery_id = 2;
+}
+
+message DeliveryInfo {
+  int32 id = 1;
+  int32 order_id = 2;
+  optional int32 courier_id = 3;
+  string status = 4;
+}
+
+message ListCourierDeliveriesRequest {
+  Actor actor = 1;
+}
+
+message ListCourierDeliveriesResponse {
+  repeated DeliveryInfo deliveries = 1;
+}
+
+// --- TrackDelivery ---
+message TrackDeliveryRequest {
+  Actor actor = 1;
+  int32 delivery_id = 2;
+}
+
+message DeliveryStatus {
+  int32 delivery_id = 1;
+  string status = 2;
+  optional int32 courier_id = 3;
+  // Время изменения, ISO 8601 (UTC).
+  string changed_at = 4;
+}
+
+// --- ChatWithCourier ---
+message ChatMessage {
+  // Отправителя и доставку проставляет сервер по метаданным вызова:
+  // подделать чужое имя в сообщении нельзя.
+  int32 delivery_id = 1;
+  int32 sender_id = 2;
+  // student, courier, admin или system (служебные сообщения сервера).
+  string sender_role = 3;
+  string text = 4;
+  string sent_at = 5;
+}

@@ -9,6 +9,7 @@ from app.core.exceptions import (
     BusinessRuleViolation,
     DomainError,
     NotFoundError,
+    ServiceUnavailableError,
 )
 
 _STATUS_BY_ERROR: dict[type[DomainError], int] = {
@@ -16,6 +17,7 @@ _STATUS_BY_ERROR: dict[type[DomainError], int] = {
     NotFoundError: 404,
     AccessDeniedError: 403,
     BusinessRuleViolation: 400,
+    ServiceUnavailableError: 503,
 }
 
 

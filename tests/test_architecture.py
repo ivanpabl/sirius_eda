@@ -14,6 +14,10 @@ FORBIDDEN = {
     "app.core.dependencies",
     # Кеш — деталь хранения (Repository); сервис о нём не знает.
     "redis", "app.core.redis", "app.infrastructure.cache",
+    # Фоновые задачи — через порт OrderNotifier; Celery сервис не знает.
+    "celery", "kombu", "app.core.celery_app", "app.tasks",
+    # Сеть — деталь инфраструктуры: gRPC знает только grpc_client.py.
+    "grpc", "delivery_pb2", "delivery_pb2_grpc", "app.modules.delivery.grpc_client",
 }
 
 # Эндпоинты, доступные без входа. Всё остальное — только с токеном.

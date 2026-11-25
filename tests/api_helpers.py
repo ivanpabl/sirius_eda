@@ -19,6 +19,7 @@ from app.infrastructure.memory import InMemoryStorage
 from app.modules.auth.repository import InMemoryAuthRepository, SqlAlchemyAuthRepository
 from app.modules.delivery.repository import InMemoryDeliveryRepository, SqlAlchemyDeliveryRepository
 from app.modules.menu.repository import InMemoryMenuRepository, SqlAlchemyMenuRepository
+from app.modules.orders.notifier import NullOrderNotifier
 from app.modules.orders.repository import InMemoryOrderRepository, SqlAlchemyOrderRepository
 from app.modules.users.repository import InMemoryUserRepository, SqlAlchemyUserRepository
 from app.modules.users.service import UserService
@@ -119,6 +120,8 @@ def install(app, backend, redis):
     """Подменяет репозитории и Redis; у каждого теста — свой счётчик лимитов."""
     app.dependency_overrides.update(backend.overrides())
     app.dependency_overrides[get_redis] = lambda: redis
+    # Без брокера Celery: фоновые задачи проверяются в tests/test_tasks.py.
+    app.dependency_overrides.setdefault(container.get_order_notifier, NullOrderNotifier)
 
 
 def register(client, email="student@sirius.ru", password=PASSWORD):
