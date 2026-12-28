@@ -19,6 +19,10 @@ class DeliveryGateway(ABC):
         """Назначение курьера на заказ. Возвращает id доставки."""
 
     @abstractmethod
+    def get_delivery_for_order(self, order_id: int, current_user: User) -> Delivery:
+        raise NotImplementedError
+
+    @abstractmethod
     def get_delivery(self, delivery_id: int, current_user: User) -> Delivery:
         """Доставка, если у пользователя есть на неё права (IDOR)."""
 

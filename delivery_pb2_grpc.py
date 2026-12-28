@@ -49,6 +49,11 @@ class DeliveryServiceStub:
                 request_serializer=delivery__pb2.GetDeliveryRequest.SerializeToString,
                 response_deserializer=delivery__pb2.DeliveryInfo.FromString,
                 _registered_method=True)
+        self.GetDeliveryForOrder = channel.unary_unary(
+                '/delivery.DeliveryService/GetDeliveryForOrder',
+                request_serializer=delivery__pb2.GetDeliveryForOrderRequest.SerializeToString,
+                response_deserializer=delivery__pb2.DeliveryInfo.FromString,
+                _registered_method=True)
         self.ListCourierDeliveries = channel.unary_unary(
                 '/delivery.DeliveryService/ListCourierDeliveries',
                 request_serializer=delivery__pb2.ListCourierDeliveriesRequest.SerializeToString,
@@ -86,6 +91,12 @@ class DeliveryServiceServicer:
     def GetDelivery(self, request, context):
         """Информация о доставке.
         """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetDeliveryForOrder(self, request, context):
+        """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
@@ -130,6 +141,11 @@ def add_DeliveryServiceServicer_to_server(servicer, server):
             'GetDelivery': grpc.unary_unary_rpc_method_handler(
                     servicer.GetDelivery,
                     request_deserializer=delivery__pb2.GetDeliveryRequest.FromString,
+                    response_serializer=delivery__pb2.DeliveryInfo.SerializeToString,
+            ),
+            'GetDeliveryForOrder': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetDeliveryForOrder,
+                    request_deserializer=delivery__pb2.GetDeliveryForOrderRequest.FromString,
                     response_serializer=delivery__pb2.DeliveryInfo.SerializeToString,
             ),
             'ListCourierDeliveries': grpc.unary_unary_rpc_method_handler(
@@ -228,6 +244,33 @@ class DeliveryService:
             target,
             '/delivery.DeliveryService/GetDelivery',
             delivery__pb2.GetDeliveryRequest.SerializeToString,
+            delivery__pb2.DeliveryInfo.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetDeliveryForOrder(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/delivery.DeliveryService/GetDeliveryForOrder',
+            delivery__pb2.GetDeliveryForOrderRequest.SerializeToString,
             delivery__pb2.DeliveryInfo.FromString,
             options,
             channel_credentials,

@@ -6,7 +6,8 @@
 и транслирует доменные исключения в HTTP-статусы.
 Проверка прав на конкретный заказ (IDOR) — в сервисе.
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+import structlog
 
 from app.api.errors import to_http_exception
 from app.container import get_order_service
@@ -23,6 +24,7 @@ kitchen_router = APIRouter()
 @router.post("/create")
 def create_order(
     payload: OrderCreate,
+    request: Request,
     # Заказы оформляют студенты; повар и курьер — нет.
     current_user: User = Depends(require_role(Role.STUDENT)),
     service: OrderService = Depends(get_order_service),
@@ -44,6 +46,12 @@ def create_order(
     except DomainError as e:
         raise to_http_exception(e)
 
+    structlog.get_logger(__name__).info(
+        "order_created",
+        order_id=order_id,
+        user_id=current_user.id,
+        correlation_id=getattr(request.state, "correlation_id", "-"),
+    )
     return {"status": "success", "order_id": order_id}
 
 
@@ -95,11 +103,12 @@ def kitchen_orders(
 @kitchen_router.post("/orders/{order_id}/confirm", response_model=OrderResponse)
 def confirm_order(
     order_id: int,
+    request: Request,
     current_user: User = Depends(require_role(Role.COOK, Role.ADMIN)),
     service: OrderService = Depends(get_order_service),
 ):
     """Кухня подтверждает заказ (processing → paid): его можно передать курьеру."""
     try:
-        return service.confirm_order(order_id)
+        return service.confirm_order(order_id, request.state.correlation_id)
     except DomainError as e:
         raise to_http_exception(e)

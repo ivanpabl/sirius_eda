@@ -112,19 +112,34 @@ class DeliveryGrpcClient(DeliveryGateway):
         # монолита ждал бы бесконечно и держал поток.
         self.timeout = timeout if timeout is not None else settings.DELIVERY_GRPC_TIMEOUT
 
-    def _call(self, method, request):
+    def _call(self, method, request, metadata=()):
         try:
-            return method(request, timeout=self.timeout)
+            return method(request, timeout=self.timeout, metadata=metadata)
         except grpc.RpcError as e:
             raise to_domain_error(e) from None
 
     # --- unary: реализация порта DeliveryGateway ------------------------------
 
-    def assign_courier(self, order_id: int, courier_id: int | None, current_user: User) -> int:
+    def assign_courier(
+        self, order_id: int, courier_id: int | None, current_user: User,
+        correlation_id: str | None = None,
+    ) -> int:
         request = delivery_pb2.AssignCourierRequest(
             actor=_actor(current_user), order_id=order_id, courier_id=courier_id
         )
-        return self._call(self.stub.AssignCourier, request).delivery_id
+        metadata = (("x-correlation-id", correlation_id),) if correlation_id else ()
+        try:
+            return self.stub.AssignCourier(
+                request, timeout=self.timeout, metadata=metadata
+            ).delivery_id
+        except grpc.RpcError as error:
+            raise to_domain_error(error) from None
+
+    def get_delivery_for_order(self, order_id: int, current_user: User) -> Delivery:
+        request = delivery_pb2.GetDeliveryForOrderRequest(
+            actor=_actor(current_user), order_id=order_id
+        )
+        return _to_entity(self._call(self.stub.GetDeliveryForOrder, request))
 
     def get_delivery(self, delivery_id: int, current_user: User) -> Delivery:
         request = delivery_pb2.GetDeliveryRequest(actor=_actor(current_user), delivery_id=delivery_id)

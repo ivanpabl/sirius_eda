@@ -20,6 +20,7 @@ class InMemoryStorage:
         self.orders: dict[int, Order] = {}
         self.deliveries: dict[int, Delivery] = {}
         self.refresh_tokens: dict[int, RefreshToken] = {}
+        self.outbox_events: list[dict] = []
         self._ids = {
             "users": count(1),
             "categories": count(1),

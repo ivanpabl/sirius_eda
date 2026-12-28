@@ -31,7 +31,7 @@ from app.modules.delivery.repository import InMemoryDeliveryRepository, SqlAlche
 from app.modules.delivery.service import DeliveryService
 from delivery_server import DeliveryServicer, create_server
 from tests import test_api
-from tests.api_helpers import MemoryBackend, auth, register
+from tests.api_helpers import MemoryBackend, SqlBackend, auth, register
 from tests.test_security import world  # noqa: F401 — фикстура
 
 STUDENT = User(id=1, email="", role=Role.STUDENT)
@@ -224,6 +224,71 @@ def test_track_delivery_streams_status_changes(client, delivery, staff, grpc_cli
 
     assert done.wait(STREAM_TIMEOUT), "поток не закрылся на финальном статусе"
     assert [u["status"] for u in updates] == ["in_progress", "completed"]
+
+
+def test_get_delivery_for_order_uses_order_id_when_delivery_id_differs():
+    from datetime import datetime, timezone
+
+    from app import models
+    from tests.api_helpers import SqlBackend
+
+    backend = SqlBackend()
+    with backend.Session() as db:
+        role_rows = {role.name: role for role in db.query(models.Role).all()}
+        owner = models.User(email="owner-test@sirius.ru", password_hash="x", role=role_rows[Role.STUDENT])
+        courier = models.User(email="courier-test@sirius.ru", password_hash="x", role=role_rows[Role.COURIER])
+        item = models.MenuItem(name="Тестовое блюдо", price=100, is_available=True)
+        db.add_all([owner, courier, item])
+        db.flush()
+        order = models.Order(
+            user_id=owner.id, item_id=item.id, quantity=1, total_cost=100,
+            status="paid", created_at=datetime.now(timezone.utc),
+        )
+        db.add(order)
+        db.flush()
+        delivery_row = models.Delivery(
+            id=204, order_id=order.id, courier_id=courier.id, status="in_progress"
+        )
+        db.add(delivery_row)
+        db.commit()
+        order_id = order.id
+        owner_id = owner.id
+
+    actor = User(id=owner_id, email="owner-test@sirius.ru", role=Role.STUDENT)
+    with running_server(service_scope(backend)) as channel:
+        delivery = DeliveryGrpcClient(channel).get_delivery_for_order(order_id, actor)
+
+    assert delivery.id == 204
+    assert delivery.order_id == order_id
+    backend.Session.kw["bind"].dispose()
+
+
+def test_assign_courier_locks_only_target_rows_with_postgres_joined_role(backend):
+    from app import models
+
+    if not isinstance(backend, SqlBackend):
+        pytest.skip("PostgreSQL-only row-lock behavior")
+
+    owner = backend.create_user("owner-lock@test.example", Role.STUDENT)
+    courier = backend.create_user("courier-lock@test.example", Role.COURIER)
+    with backend.Session() as db:
+        item = models.MenuItem(name="Lock test dish", price=10, is_available=True)
+        db.add(item)
+        db.flush()
+        order = models.Order(
+            user_id=owner.id, item_id=item.id, quantity=1, total_cost=10,
+            status="paid",
+        )
+        db.add(order)
+        db.commit()
+        order_id = order.id
+
+    actor = User(id=courier.id, email=courier.email, role=Role.COURIER)
+    with running_server(service_scope(backend)) as channel:
+        delivery_id = DeliveryGrpcClient(channel).assign_courier(order_id, None, actor)
+        assert DeliveryGrpcClient(channel).get_delivery(delivery_id, actor).status == "in_progress"
+
+    backend.Session.kw["bind"].dispose()
 
 
 def test_track_delivery_checks_access(client, delivery, grpc_client):

@@ -16,6 +16,7 @@ from app.core.entities import Role
 from app.core.redis import get_redis
 from app.database import Base
 from app.infrastructure.memory import InMemoryStorage
+from app.modules.lab7_dashboard import router as dashboard_router
 from app.modules.auth.repository import InMemoryAuthRepository, SqlAlchemyAuthRepository
 from app.modules.delivery.repository import InMemoryDeliveryRepository, SqlAlchemyDeliveryRepository
 from app.modules.menu.repository import InMemoryMenuRepository, SqlAlchemyMenuRepository
@@ -60,8 +61,16 @@ class SqlBackend:
                 db.close()
         return provider
 
+    def _dashboard_session(self):
+        db = self.Session()
+        try:
+            yield db
+        finally:
+            db.close()
+
     def overrides(self):
         return {
+            container.get_session: self._dashboard_session,
             container.get_auth_repository: self._with_session(_plain(SqlAlchemyAuthRepository)),
             container.get_user_repository: self._with_session(_plain(SqlAlchemyUserRepository)),
             container.get_menu_repository: self._with_session(_cached(SqlAlchemyMenuRepository)),
@@ -93,6 +102,8 @@ class MemoryBackend:
     def overrides(self):
         s = self.storage
         return {
+            container.get_session: lambda: None,
+            dashboard_router._get_memory_storage: lambda: s,
             container.get_auth_repository: lambda: InMemoryAuthRepository(s),
             container.get_user_repository: lambda: InMemoryUserRepository(s),
             container.get_menu_repository: lambda redis=Depends(get_redis): (

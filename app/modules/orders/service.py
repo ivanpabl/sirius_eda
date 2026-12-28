@@ -12,6 +12,7 @@ Celery сервис тоже не импортирует: чек и уведом
 решает composition root.
 """
 from app.core.entities import Order, OrderPlaced, OrderStatus, Role, User
+from app.core.events import IntegrationEvent
 from app.core.exceptions import BusinessRuleViolation, NotFoundError
 from app.modules.orders.exceptions import (
     AccessDeniedError,
@@ -98,7 +99,7 @@ class OrderService:
         """Очередь кухни: заказы, которые ещё не доставлены и не отменены."""
         return self.repository.list_orders_by_status(KITCHEN_STATUSES)
 
-    def confirm_order(self, order_id: int) -> Order:
+    def confirm_order(self, order_id: int, correlation_id: str | None = None) -> Order:
         """
         Кухня подтверждает заказ: processing → paid. После этого заказ
         можно передать курьеру, а отменить его уже нельзя.
@@ -108,8 +109,15 @@ class OrderService:
             raise OrderNotFoundError()
         if order.status != OrderStatus.PROCESSING:
             raise BusinessRuleViolation("Подтвердить можно только заказ в статусе processing")
-        self.repository.update_order_status(order.id, OrderStatus.PAID)
-        self.repository.commit()
+        event = IntegrationEvent.create("OrderPaid", {
+            "order_id": order.id,
+            "user_id": order.user_id,
+            "amount": order.total_cost,
+            "item_id": order.item_id,
+            "quantity": order.quantity,
+        }, correlation_id=correlation_id)
+        if not self.repository.confirm_order_with_outbox(order.id, event.to_dict()):
+            raise BusinessRuleViolation("Заказ уже был подтверждён")
         order.status = OrderStatus.PAID
         return order
 

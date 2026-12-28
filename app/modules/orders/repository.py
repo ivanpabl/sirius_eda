@@ -52,6 +52,14 @@ class OrderRepository(ABC):
     def save_order(self, user_id: int, item_id: int, quantity: int, total_cost: float) -> int:
         """Создание заказа со статусом processing. Возвращает его id."""
 
+    def confirm_order_with_outbox(self, order_id: int, event: dict) -> bool:
+        order = self.storage.orders.get(order_id)
+        if not order or order.status != OrderStatus.PROCESSING:
+            return False
+        order.status = OrderStatus.PAID
+        self.storage.outbox_events.append(event)
+        return True
+
     @abstractmethod
     def commit(self) -> None:
         """Фиксация всех изменений сценария одной транзакцией."""
@@ -121,6 +129,23 @@ class SqlAlchemyOrderRepository(OrderRepository):
         self.db.flush()
         return new_order.id
 
+    def confirm_order_with_outbox(self, order_id: int, event: dict) -> bool:
+        updated = (
+            self.db.query(models.Order)
+            .filter(models.Order.id == order_id, models.Order.status == "processing")
+            .update({"status": OrderStatus.PAID}, synchronize_session=False)
+        )
+        if not updated:
+            return False
+        self.db.add(models.OutboxEvent(
+            event_id=event["event_id"],
+            event_type=event["event_type"],
+            routing_key="order.paid",
+            payload=event,
+        ))
+        self.db.commit()
+        return True
+
     def commit(self) -> None:
         # Списание баланса (UPDATE) и создание заказа (INSERT) — атомарно.
         self.db.commit()
@@ -169,6 +194,14 @@ class InMemoryOrderRepository(OrderRepository):
             created_at=datetime.now(timezone.utc),
         )
         return order_id
+
+    def confirm_order_with_outbox(self, order_id: int, event: dict) -> bool:
+        order = self.storage.orders.get(order_id)
+        if not order or order.status != OrderStatus.PROCESSING:
+            return False
+        order.status = OrderStatus.PAID
+        self.storage.outbox_events.append(event)
+        return True
 
     def commit(self) -> None:
         # Изменения применяются к хранилищу сразу; транзакций нет.

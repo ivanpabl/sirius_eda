@@ -34,6 +34,10 @@ from app.core.config import settings
 from app.core.entities import Delivery, DeliveryStatus, User
 from app.core.exceptions import AccessDeniedError, BusinessRuleViolation, DomainError, NotFoundError
 from app.modules.delivery.service import DeliveryService
+from app.modules.delivery.observability import (
+    configure_delivery_logging,
+    correlation_id_context,
+)
 
 logger = logging.getLogger("delivery_server")
 
@@ -144,9 +148,16 @@ class DeliveryServicer(delivery_pb2_grpc.DeliveryServiceServicer):
 
     def AssignCourier(self, request, context):
         courier_id = request.courier_id if request.HasField("courier_id") else None
-        delivery_id = self._run(context, "AssignCourier", lambda s: s.assign_courier(
-            request.order_id, courier_id, actor_to_user(request.actor)
-        ))
+        metadata = dict(context.invocation_metadata())
+        correlation_id = metadata.get("x-correlation-id", "-")
+        context_token = correlation_id_context.set(correlation_id)
+        try:
+            logger.info("assign_courier_started", extra={"correlation_id": correlation_id})
+            delivery_id = self._run(context, "AssignCourier", lambda s: s.assign_courier(
+                request.order_id, courier_id, actor_to_user(request.actor), correlation_id
+            ))
+        finally:
+            correlation_id_context.reset(context_token)
         return delivery_pb2.AssignCourierResponse(
             delivery_id=delivery_id, status=DeliveryStatus.IN_PROGRESS
         )
@@ -160,6 +171,12 @@ class DeliveryServicer(delivery_pb2_grpc.DeliveryServiceServicer):
     def GetDelivery(self, request, context):
         delivery = self._run(context, "GetDelivery", lambda s: s.get_delivery(
             request.delivery_id, actor_to_user(request.actor)
+        ))
+        return to_info(delivery)
+
+    def GetDeliveryForOrder(self, request, context):
+        delivery = self._run(context, "GetDeliveryForOrder", lambda s: s.get_delivery_for_order(
+            request.order_id, actor_to_user(request.actor)
         ))
         return to_info(delivery)
 
@@ -287,7 +304,7 @@ def sql_service_scope() -> Iterator[DeliveryService]:
 
 
 def serve() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    configure_delivery_logging()
     from app.database import engine
 
     engine.echo = False  # в логе — вызовы gRPC, а не SQL

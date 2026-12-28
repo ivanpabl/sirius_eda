@@ -18,6 +18,7 @@ service DeliveryService {
 
   // Информация о доставке.
   rpc GetDelivery(GetDeliveryRequest) returns (DeliveryInfo);
+  rpc GetDeliveryForOrder(GetDeliveryForOrderRequest) returns (DeliveryInfo);
 
   // Доставки курьера (GET /delivery/my).
   rpc ListCourierDeliveries(ListCourierDeliveriesRequest) returns (ListCourierDeliveriesResponse);
@@ -67,6 +68,11 @@ message CompleteDeliveryResponse {
 message GetDeliveryRequest {
   Actor actor = 1;
   int32 delivery_id = 2;
+}
+
+message GetDeliveryForOrderRequest {
+  Actor actor = 1;
+  int32 order_id = 2;
 }
 
 message DeliveryInfo {

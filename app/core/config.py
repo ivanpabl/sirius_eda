@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     SECRET_KEY: str
     DATABASE_URL: str
     REDIS_URL: str = "redis://localhost:6379"
+    RABBITMQ_URL: str = "amqp://sirius:sirius@localhost:5672/"
+    RABBITMQ_MANAGEMENT_URL: str = "http://127.0.0.1:15672"
+    RABBITMQ_MANAGEMENT_USER: str | None = None
+    RABBITMQ_MANAGEMENT_PASSWORD: str | None = None
     DEBUG: bool = False
     ALLOWED_ORIGINS: list[str] = []
 

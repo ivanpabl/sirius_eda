@@ -65,10 +65,21 @@ def test_assign_only_couriers(service, add_order, add_user):
         service.assign_courier(add_order().id, student.id, current_user=admin)
 
 
-def test_blocked_courier(service, add_order, add_courier, add_user):
+def test_blocked_courier(service, storage, add_order, add_courier, add_user):
     admin = add_user(role=Role.ADMIN)
+    order = add_order()
     with pytest.raises(AccessDeniedError):
-        service.assign_courier(add_order().id, add_courier(is_blocked=True).id, current_user=admin)
+        service.assign_courier(order.id, add_courier(is_blocked=True).id, current_user=admin)
+    assert storage.outbox_events[-1]["event_type"] == "DeliveryFailed"
+    assert storage.outbox_events[-1]["payload"]["order_id"] == order.id
+
+
+def test_invalid_courier_does_not_trigger_saga_compensation(service, storage, add_order, add_user):
+    admin = add_user(role=Role.ADMIN)
+    order = add_order()
+    with pytest.raises(NotFoundError):
+        service.assign_courier(order.id, 999, current_user=admin)
+    assert storage.outbox_events == []
 
 
 def test_courier_cannot_assign_another_courier(service, add_order, add_courier):

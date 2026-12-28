@@ -1,4 +1,21 @@
-# Лабораторная работа № 6. Strangler Fig: модуль delivery — в gRPC-микросервис
+# Лабораторные работы проекта «Сириус.Еда»
+
+Текущие отчёты: [ЛР9 — Observability](docs/lab9-README.md), [ЛР8 — SSR-витрина Next.js](docs/lab8-README.md), [ЛР7 — RabbitMQ, Saga и DLQ](docs/lab7-README.md). В проекте также реализованы [ЛР6 — gRPC-микросервис доставки](docs/lab6-README.md) и более ранние этапы.
+
+Пет-проект «Сириус.Еда»: FastAPI + SQLAlchemy + PostgreSQL + Redis + Celery + gRPC + RabbitMQ.
+
+## Лабораторные работы № 8 и 9
+
+- ЛР8: [SSR-витрина Next.js: SSR/CSR, SEO и ISR](docs/lab8-README.md), исходники в [`frontend/`](frontend/)
+- ЛР9: [Observability: correlation ID, JSON-логи, Prometheus и Grafana](docs/lab9-README.md), UI из ZIP в [`frontend-lab9/`](frontend-lab9/)
+
+## Лабораторная работа № 6. Strangler Fig: модуль delivery — в gRPC-микросервис
+
+- ЛР7: [архитектура, локальный запуск и демонстрация](docs/lab7-README.md)
+- ЛР6: [подробный отчёт и gRPC](docs/lab6-README.md)
+- ЛР5: [Celery и Redis](docs/lab5-README.md)
+
+---
 
 Пет-проект «Сириус.Еда»: FastAPI + SQLAlchemy + PostgreSQL + Redis + Celery + gRPC.
 Модуль доставки вынесен из монолита в отдельный процесс — микросервис на gRPC

@@ -10,6 +10,7 @@ from app.core.entities import Delivery, DeliveryStatus, OrderStatus, Role, User
 from app.core.exceptions import AccessDeniedError, BusinessRuleViolation, NotFoundError
 from app.modules.delivery.gateway import DeliveryGateway
 from app.modules.delivery.repository import DeliveryRepository
+from app.modules.delivery.realtime import publish_delivery_status
 
 
 class DeliveryService(DeliveryGateway):
@@ -19,7 +20,8 @@ class DeliveryService(DeliveryGateway):
         self.repository = repository
 
     def assign_courier(
-        self, order_id: int, courier_id: int | None, current_user: User
+        self, order_id: int, courier_id: int | None, current_user: User,
+        correlation_id: str | None = None,
     ) -> int:
         """
         Назначение курьера на заказ. Возвращает id созданной доставки.
@@ -34,6 +36,7 @@ class DeliveryService(DeliveryGateway):
         elif courier_id is None:
             raise BusinessRuleViolation("Укажите courier_id")
 
+        self.repository.lock_order_for_delivery(order_id)
         order = self.repository.get_order_by_id(order_id)
         if not order:
             raise NotFoundError("Заказ не найден")
@@ -44,6 +47,7 @@ class DeliveryService(DeliveryGateway):
                 "Курьера можно назначить только на оплаченный заказ"
             )
 
+        self.repository.lock_courier_for_assignment(courier_id)
         courier = self.repository.get_user_by_id(courier_id)
         if not courier:
             raise NotFoundError("Курьер не найден")
@@ -52,17 +56,46 @@ class DeliveryService(DeliveryGateway):
             raise BusinessRuleViolation("Пользователь не является курьером")
 
         if courier.is_blocked:
+            self.repository.record_delivery_failure(
+                order_id, courier_id, "Курьер заблокирован", compensate=True,
+                correlation_id=correlation_id,
+            )
             raise AccessDeniedError("Курьер заблокирован и не может быть назначен")
 
-        # Один курьер — одна активная доставка.
+        # The courier row lock serializes concurrent active-delivery checks.
+        self.repository.lock_courier_for_assignment(courier_id)
         if self.repository.find_courier_delivery(courier_id, DeliveryStatus.IN_PROGRESS):
+            self.repository.record_delivery_failure(
+                order_id, courier_id, "Курьер уже занят", compensate=True,
+                correlation_id=correlation_id,
+            )
             raise BusinessRuleViolation("У курьера уже есть активная доставка")
 
-        return self.repository.add_delivery(
+        self.repository.lock_order_for_delivery(order_id)
+        delivery = self.repository.get_delivery_for_order(order_id)
+        if delivery is None:
+            self.repository.create_pending_delivery(order_id)
+            delivery = self.repository.get_delivery_for_order(order_id)
+        if delivery is None:
+            raise BusinessRuleViolation("Не удалось создать ожидающую доставку")
+        if delivery.status != "pending" or delivery.courier_id is not None:
+            raise BusinessRuleViolation("Доставка для этого заказа уже назначена или завершена")
+        delivery_id = self.repository.assign_pending_delivery(
             order_id=order_id,
             courier_id=courier_id,
             status=DeliveryStatus.IN_PROGRESS,
         )
+        if delivery_id is None:
+            raise BusinessRuleViolation("Не удалось назначить доставку")
+        self.repository.commit()
+        publish_delivery_status(delivery_id, DeliveryStatus.IN_PROGRESS, courier_id)
+        return delivery_id
+
+    def get_delivery_for_order(self, order_id: int, current_user: User) -> Delivery:
+        delivery = self.repository.get_delivery_for_order(order_id)
+        if not delivery:
+            raise NotFoundError("Доставка не найдена")
+        return self._authorize_delivery(delivery, current_user)
 
     def get_delivery(self, delivery_id: int, current_user: User) -> Delivery:
         """
@@ -72,6 +105,9 @@ class DeliveryService(DeliveryGateway):
         delivery = self.repository.get_delivery_by_id(delivery_id)
         if not delivery:
             raise NotFoundError("Доставка не найдена")
+        return self._authorize_delivery(delivery, current_user)
+
+    def _authorize_delivery(self, delivery: Delivery, current_user: User) -> Delivery:
         if current_user.is_admin or delivery.courier_id == current_user.id:
             return delivery
         order = self.repository.get_order_by_id(delivery.order_id)
@@ -106,3 +142,4 @@ class DeliveryService(DeliveryGateway):
             self.repository.update_order_status(order.id, OrderStatus.DELIVERED)
 
         self.repository.commit()
+        publish_delivery_status(delivery.id, DeliveryStatus.COMPLETED, delivery.courier_id)

@@ -3,7 +3,10 @@
 
 Схема БД управляется миграциями Alembic (каталог alembic/).
 """
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, func
+from sqlalchemy import (
+    Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String,
+    UniqueConstraint, func,
+)
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -90,12 +93,48 @@ class Delivery(Base):
     __tablename__ = "deliveries"
 
     id = Column(Integer, primary_key=True, index=True)
-    order_id = Column(Integer, ForeignKey("orders.id"))
+    order_id = Column(Integer, ForeignKey("orders.id"), unique=True)
     courier_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     status = Column(String, default="pending")
 
     order = relationship("Order")
     courier = relationship("User")
+
+
+class OutboxEvent(Base):
+    __tablename__ = "outbox_events"
+
+    id = Column(Integer, primary_key=True)
+    event_id = Column(String(36), unique=True, nullable=False, index=True)
+    event_type = Column(String(100), nullable=False)
+    routing_key = Column(String(120), nullable=False)
+    payload = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
+    published_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    next_attempt_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    attempts = Column(Integer, nullable=False, default=0, server_default="0")
+    last_error = Column(String(500), nullable=True)
+
+
+class ProcessedEvent(Base):
+    __tablename__ = "processed_events"
+    __table_args__ = (UniqueConstraint("consumer_name", "event_id", name="uq_processed_consumer_event"),)
+
+    id = Column(Integer, primary_key=True)
+    consumer_name = Column(String(80), nullable=False)
+    event_id = Column(String(36), nullable=False)
+    event_type = Column(String(100), nullable=False)
+    processed_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class KitchenOrder(Base):
+    __tablename__ = "kitchen_orders"
+
+    id = Column(Integer, primary_key=True)
+    order_id = Column(Integer, ForeignKey("orders.id"), unique=True, nullable=False)
+    event_id = Column(String(36), unique=True, nullable=False)
+    status = Column(String(30), nullable=False, default="accepted")
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
 class TaskLog(Base):

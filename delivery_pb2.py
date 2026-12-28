@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0e\x64\x65livery.proto\x12\x08\x64\x65livery\"!\n\x05\x41\x63tor\x12\n\n\x02id\x18\x01 \x01(\x05\x12\x0c\n\x04role\x18\x02 \x01(\t\"p\n\x14\x41ssignCourierRequest\x12\x1e\n\x05\x61\x63tor\x18\x01 \x01(\x0b\x32\x0f.delivery.Actor\x12\x10\n\x08order_id\x18\x02 \x01(\x05\x12\x17\n\ncourier_id\x18\x03 \x01(\x05H\x00\x88\x01\x01\x42\r\n\x0b_courier_id\"<\n\x15\x41ssignCourierResponse\x12\x13\n\x0b\x64\x65livery_id\x18\x01 \x01(\x05\x12\x0e\n\x06status\x18\x02 \x01(\t\"N\n\x17\x43ompleteDeliveryRequest\x12\x1e\n\x05\x61\x63tor\x18\x01 \x01(\x0b\x32\x0f.delivery.Actor\x12\x13\n\x0b\x64\x65livery_id\x18\x02 \x01(\x05\"*\n\x18\x43ompleteDeliveryResponse\x12\x0e\n\x06status\x18\x01 \x01(\t\"I\n\x12GetDeliveryRequest\x12\x1e\n\x05\x61\x63tor\x18\x01 \x01(\x0b\x32\x0f.delivery.Actor\x12\x13\n\x0b\x64\x65livery_id\x18\x02 \x01(\x05\"d\n\x0c\x44\x65liveryInfo\x12\n\n\x02id\x18\x01 \x01(\x05\x12\x10\n\x08order_id\x18\x02 \x01(\x05\x12\x17\n\ncourier_id\x18\x03 \x01(\x05H\x00\x88\x01\x01\x12\x0e\n\x06status\x18\x04 \x01(\tB\r\n\x0b_courier_id\">\n\x1cListCourierDeliveriesRequest\x12\x1e\n\x05\x61\x63tor\x18\x01 \x01(\x0b\x32\x0f.delivery.Actor\"K\n\x1dListCourierDeliveriesResponse\x12*\n\ndeliveries\x18\x01 \x03(\x0b\x32\x16.delivery.DeliveryInfo\"K\n\x14TrackDeliveryRequest\x12\x1e\n\x05\x61\x63tor\x18\x01 \x01(\x0b\x32\x0f.delivery.Actor\x12\x13\n\x0b\x64\x65livery_id\x18\x02 \x01(\x05\"q\n\x0e\x44\x65liveryStatus\x12\x13\n\x0b\x64\x65livery_id\x18\x01 \x01(\x05\x12\x0e\n\x06status\x18\x02 \x01(\t\x12\x17\n\ncourier_id\x18\x03 \x01(\x05H\x00\x88\x01\x01\x12\x12\n\nchanged_at\x18\x04 \x01(\tB\r\n\x0b_courier_id\"i\n\x0b\x43hatMessage\x12\x13\n\x0b\x64\x65livery_id\x18\x01 \x01(\x05\x12\x11\n\tsender_id\x18\x02 \x01(\x05\x12\x13\n\x0bsender_role\x18\x03 \x01(\t\x12\x0c\n\x04text\x18\x04 \x01(\t\x12\x0f\n\x07sent_at\x18\x05 \x01(\t2\xff\x03\n\x0f\x44\x65liveryService\x12P\n\rAssignCourier\x12\x1e.delivery.AssignCourierRequest\x1a\x1f.delivery.AssignCourierResponse\x12Y\n\x10\x43ompleteDelivery\x12!.delivery.CompleteDeliveryRequest\x1a\".delivery.CompleteDeliveryResponse\x12\x43\n\x0bGetDelivery\x12\x1c.delivery.GetDeliveryRequest\x1a\x16.delivery.DeliveryInfo\x12h\n\x15ListCourierDeliveries\x12&.delivery.ListCourierDeliveriesRequest\x1a\'.delivery.ListCourierDeliveriesResponse\x12K\n\rTrackDelivery\x12\x1e.delivery.TrackDeliveryRequest\x1a\x18.delivery.DeliveryStatus0\x01\x12\x43\n\x0f\x43hatWithCourier\x12\x15.delivery.ChatMessage\x1a\x15.delivery.ChatMessage(\x01\x30\x01\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0e\x64\x65livery.proto\x12\x08\x64\x65livery\"!\n\x05\x41\x63tor\x12\n\n\x02id\x18\x01 \x01(\x05\x12\x0c\n\x04role\x18\x02 \x01(\t\"p\n\x14\x41ssignCourierRequest\x12\x1e\n\x05\x61\x63tor\x18\x01 \x01(\x0b\x32\x0f.delivery.Actor\x12\x10\n\x08order_id\x18\x02 \x01(\x05\x12\x17\n\ncourier_id\x18\x03 \x01(\x05H\x00\x88\x01\x01\x42\r\n\x0b_courier_id\"<\n\x15\x41ssignCourierResponse\x12\x13\n\x0b\x64\x65livery_id\x18\x01 \x01(\x05\x12\x0e\n\x06status\x18\x02 \x01(\t\"N\n\x17\x43ompleteDeliveryRequest\x12\x1e\n\x05\x61\x63tor\x18\x01 \x01(\x0b\x32\x0f.delivery.Actor\x12\x13\n\x0b\x64\x65livery_id\x18\x02 \x01(\x05\"*\n\x18\x43ompleteDeliveryResponse\x12\x0e\n\x06status\x18\x01 \x01(\t\"I\n\x12GetDeliveryRequest\x12\x1e\n\x05\x61\x63tor\x18\x01 \x01(\x0b\x32\x0f.delivery.Actor\x12\x13\n\x0b\x64\x65livery_id\x18\x02 \x01(\x05\"N\n\x1aGetDeliveryForOrderRequest\x12\x1e\n\x05\x61\x63tor\x18\x01 \x01(\x0b\x32\x0f.delivery.Actor\x12\x10\n\x08order_id\x18\x02 \x01(\x05\"d\n\x0c\x44\x65liveryInfo\x12\n\n\x02id\x18\x01 \x01(\x05\x12\x10\n\x08order_id\x18\x02 \x01(\x05\x12\x17\n\ncourier_id\x18\x03 \x01(\x05H\x00\x88\x01\x01\x12\x0e\n\x06status\x18\x04 \x01(\tB\r\n\x0b_courier_id\">\n\x1cListCourierDeliveriesRequest\x12\x1e\n\x05\x61\x63tor\x18\x01 \x01(\x0b\x32\x0f.delivery.Actor\"K\n\x1dListCourierDeliveriesResponse\x12*\n\ndeliveries\x18\x01 \x03(\x0b\x32\x16.delivery.DeliveryInfo\"K\n\x14TrackDeliveryRequest\x12\x1e\n\x05\x61\x63tor\x18\x01 \x01(\x0b\x32\x0f.delivery.Actor\x12\x13\n\x0b\x64\x65livery_id\x18\x02 \x01(\x05\"q\n\x0e\x44\x65liveryStatus\x12\x13\n\x0b\x64\x65livery_id\x18\x01 \x01(\x05\x12\x0e\n\x06status\x18\x02 \x01(\t\x12\x17\n\ncourier_id\x18\x03 \x01(\x05H\x00\x88\x01\x01\x12\x12\n\nchanged_at\x18\x04 \x01(\tB\r\n\x0b_courier_id\"i\n\x0b\x43hatMessage\x12\x13\n\x0b\x64\x65livery_id\x18\x01 \x01(\x05\x12\x11\n\tsender_id\x18\x02 \x01(\x05\x12\x13\n\x0bsender_role\x18\x03 \x01(\t\x12\x0c\n\x04text\x18\x04 \x01(\t\x12\x0f\n\x07sent_at\x18\x05 \x01(\t2\xd4\x04\n\x0f\x44\x65liveryService\x12P\n\rAssignCourier\x12\x1e.delivery.AssignCourierRequest\x1a\x1f.delivery.AssignCourierResponse\x12Y\n\x10\x43ompleteDelivery\x12!.delivery.CompleteDeliveryRequest\x1a\".delivery.CompleteDeliveryResponse\x12\x43\n\x0bGetDelivery\x12\x1c.delivery.GetDeliveryRequest\x1a\x16.delivery.DeliveryInfo\x12S\n\x13GetDeliveryForOrder\x12$.delivery.GetDeliveryForOrderRequest\x1a\x16.delivery.DeliveryInfo\x12h\n\x15ListCourierDeliveries\x12&.delivery.ListCourierDeliveriesRequest\x1a\'.delivery.ListCourierDeliveriesResponse\x12K\n\rTrackDelivery\x12\x1e.delivery.TrackDeliveryRequest\x1a\x18.delivery.DeliveryStatus0\x01\x12\x43\n\x0f\x43hatWithCourier\x12\x15.delivery.ChatMessage\x1a\x15.delivery.ChatMessage(\x01\x30\x01\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -43,18 +43,20 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_COMPLETEDELIVERYRESPONSE']._serialized_end=361
   _globals['_GETDELIVERYREQUEST']._serialized_start=363
   _globals['_GETDELIVERYREQUEST']._serialized_end=436
-  _globals['_DELIVERYINFO']._serialized_start=438
-  _globals['_DELIVERYINFO']._serialized_end=538
-  _globals['_LISTCOURIERDELIVERIESREQUEST']._serialized_start=540
-  _globals['_LISTCOURIERDELIVERIESREQUEST']._serialized_end=602
-  _globals['_LISTCOURIERDELIVERIESRESPONSE']._serialized_start=604
-  _globals['_LISTCOURIERDELIVERIESRESPONSE']._serialized_end=679
-  _globals['_TRACKDELIVERYREQUEST']._serialized_start=681
-  _globals['_TRACKDELIVERYREQUEST']._serialized_end=756
-  _globals['_DELIVERYSTATUS']._serialized_start=758
-  _globals['_DELIVERYSTATUS']._serialized_end=871
-  _globals['_CHATMESSAGE']._serialized_start=873
-  _globals['_CHATMESSAGE']._serialized_end=978
-  _globals['_DELIVERYSERVICE']._serialized_start=981
-  _globals['_DELIVERYSERVICE']._serialized_end=1492
+  _globals['_GETDELIVERYFORORDERREQUEST']._serialized_start=438
+  _globals['_GETDELIVERYFORORDERREQUEST']._serialized_end=516
+  _globals['_DELIVERYINFO']._serialized_start=518
+  _globals['_DELIVERYINFO']._serialized_end=618
+  _globals['_LISTCOURIERDELIVERIESREQUEST']._serialized_start=620
+  _globals['_LISTCOURIERDELIVERIESREQUEST']._serialized_end=682
+  _globals['_LISTCOURIERDELIVERIESRESPONSE']._serialized_start=684
+  _globals['_LISTCOURIERDELIVERIESRESPONSE']._serialized_end=759
+  _globals['_TRACKDELIVERYREQUEST']._serialized_start=761
+  _globals['_TRACKDELIVERYREQUEST']._serialized_end=836
+  _globals['_DELIVERYSTATUS']._serialized_start=838
+  _globals['_DELIVERYSTATUS']._serialized_end=951
+  _globals['_CHATMESSAGE']._serialized_start=953
+  _globals['_CHATMESSAGE']._serialized_end=1058
+  _globals['_DELIVERYSERVICE']._serialized_start=1061
+  _globals['_DELIVERYSERVICE']._serialized_end=1657
 # @@protoc_insertion_point(module_scope)

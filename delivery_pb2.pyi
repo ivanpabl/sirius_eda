@@ -54,6 +54,14 @@ class GetDeliveryRequest(_message.Message):
     delivery_id: int
     def __init__(self, actor: _Optional[_Union[Actor, _Mapping]] = ..., delivery_id: _Optional[int] = ...) -> None: ...
 
+class GetDeliveryForOrderRequest(_message.Message):
+    __slots__ = ("actor", "order_id")
+    ACTOR_FIELD_NUMBER: _ClassVar[int]
+    ORDER_ID_FIELD_NUMBER: _ClassVar[int]
+    actor: Actor
+    order_id: int
+    def __init__(self, actor: _Optional[_Union[Actor, _Mapping]] = ..., order_id: _Optional[int] = ...) -> None: ...
+
 class DeliveryInfo(_message.Message):
     __slots__ = ("id", "order_id", "courier_id", "status")
     ID_FIELD_NUMBER: _ClassVar[int]

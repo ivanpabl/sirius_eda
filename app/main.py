@@ -6,15 +6,20 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from prometheus_fastapi_instrumentator import Instrumentator
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import container
 from app.core.config import settings
+from app.core.observability import correlation_id_middleware, configure_logging
 from app.core.redis import get_redis
 from app.database import SessionLocal
 from app.modules.auth.router import router as auth_router
 from app.modules.delivery.router import router as delivery_router
+from app.modules.delivery.router import websocket_router as delivery_websocket_router
+from app.modules.delivery.realtime import close_async_redis
 from app.modules.menu.router import router as menu_router
+from app.modules.lab7_dashboard.router import router as lab7_dashboard_router
 from app.modules.orders.router import kitchen_router
 from app.modules.orders.router import router as orders_router
 from app.modules.users.router import router as users_router
@@ -46,6 +51,7 @@ def warm_up_menu_cache() -> None:
 async def lifespan(app: FastAPI):
     warm_up_menu_cache()
     yield
+    await close_async_redis()
 
 
 # Secure by Default: в продакшене (DEBUG=False) Swagger, ReDoc и схема
@@ -64,8 +70,11 @@ app.add_middleware(
     allow_origins=settings.ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Correlation-ID"],
 )
+app.middleware("http")(correlation_id_middleware)
+configure_logging()
+Instrumentator().instrument(app).expose(app, include_in_schema=False)
 
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(users_router, prefix="/users", tags=["users"])
@@ -73,3 +82,5 @@ app.include_router(menu_router, prefix="/menu", tags=["menu"])
 app.include_router(orders_router, prefix="/orders", tags=["orders"])
 app.include_router(kitchen_router, prefix="/kitchen", tags=["kitchen"])
 app.include_router(delivery_router, prefix="/delivery", tags=["delivery"])
+app.include_router(delivery_websocket_router)
+app.include_router(lab7_dashboard_router)

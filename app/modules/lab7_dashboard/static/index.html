@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>ЛР7 · Панель демонстрации</title>
+  <link rel="stylesheet" href="/lab7/assets/app.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="/lab7" aria-label="Sirius Food Lab 7">
+        <span class="brand-mark">S</span>
+        <span>SIRIUS <b>FOOD</b><small>LABORATORY / 07</small></span>
+      </a>
+      <div class="top-actions">
+        <span class="live-label"><i></i> LIVE STATUS</span>
+        <button id="refresh-button" class="button button-light" type="button">Обновить <span>↻</span></button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow"><span>EVENT-DRIVEN ARCHITECTURE</span><span class="eyebrow-line"></span></div>
+          <h1>События,<br><em>которые двигают заказ.</em></h1>
+          <p>Интерактивная карта реализации лабораторной №7 — от transactional outbox до Saga-компенсации.</p>
+          <div class="hero-meta"><span class="pulse"></span><span id="updated-at">Состояние ещё не загружено</span><span class="meta-sep">/</span><span>LOCAL DEMO ENVIRONMENT</span></div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div>
+          <div class="core-node"><span>Order</span><strong>Paid</strong></div>
+          <span class="art-node node-a">OUTBOX</span><span class="art-node node-b">KITCHEN</span><span class="art-node node-c">DELIVERY</span><span class="art-node node-d">SAGA</span>
+          <span class="art-dot dot-a"></span><span class="art-dot dot-b"></span><span class="art-dot dot-c"></span>
+        </div>
+      </section>
+
+      <section class="system-grid" aria-label="Состояние компонентов">
+        <article class="system-card" id="broker-card"><div class="card-heading"><span class="icon icon-rabbit">↗</span><span class="card-label">MESSAGE BROKER</span><span class="status-pill status-wait" data-status="broker">ПРОВЕРКА</span></div><div class="card-value" id="broker-version">RabbitMQ</div><div class="card-foot"><span id="queue-summary">Ожидание состояния</span><a href="http://127.0.0.1:15672" target="_blank" rel="noreferrer">Management UI ↗</a></div></article>
+        <article class="system-card"><div class="card-heading"><span class="icon icon-outbox">↗</span><span class="card-label">TRANSACTIONAL OUTBOX</span><span class="status-pill status-wait" data-status="outbox">ПРОВЕРКА</span></div><div class="card-value"><strong id="outbox-pending">—</strong><small>ожидают</small></div><div class="card-foot"><span><b id="outbox-published">—</b> опубликовано</span><span><b id="outbox-failed">—</b> с ошибкой</span></div></article>
+        <article class="system-card"><div class="card-heading"><span class="icon icon-consumer">⌁</span><span class="card-label">INDEPENDENT CONSUMERS</span><span class="status-pill status-wait" data-status="consumers">ПРОВЕРКА</span></div><div class="consumer-counts"><div><strong id="kitchen-processed">—</strong><small>KITCHEN</small></div><i></i><div><strong id="delivery-processed">—</strong><small>DELIVERY</small></div><i></i><div><strong id="saga-processed">—</strong><small>SAGA</small></div></div><div class="card-foot"><span>Inbox / processed events</span><span>4 subscriptions</span></div></article>
+        <article class="system-card"><div class="card-heading"><span class="icon icon-flow">⌘</span><span class="card-label">ORDER FLOW</span><span class="status-pill status-ok" data-status="flow">ACTIVE</span></div><div class="flow-counts"><span><b id="orders-total">—</b> заказов</span><span><b id="kitchen-total">—</b> на кухне</span><span><b id="delivery-total">—</b> доставок</span></div><div class="card-foot"><span>PostgreSQL projections</span><span>refreshed periodically</span></div></article>
+      </section>
+
+      <section class="section-head">
+        <div><div class="eyebrow"><span>ASSESSMENT CHECKLIST</span><span class="eyebrow-line"></span></div><h2>Критерии защиты</h2></div>
+        <div class="head-note">Каждая строка — критерий, способ демонстрации<br>и прямые источники в проекте.</div>
+      </section>
+      <section class="rubric" id="rubric">
+        <div class="rubric-header"><span>БАЛЛЫ</span><span>ЧТО РЕАЛИЗОВАНО</span><span>ДОКАЗАТЕЛЬСТВО / LIVE</span><span>ИСТОЧНИКИ</span><span></span></div>
+        <article class="rubric-row" data-criterion="0-3">
+          <div class="score"><strong>0—3</strong><small>ОСНОВА</small></div>
+          <div class="criterion"><h3>RabbitMQ и публикация</h3><p>Брокер запущен; заказ генерирует событие `OrderPaid`.</p></div>
+          <div class="evidence"><span class="status-dot" data-check="broker"></span><span data-evidence="broker">Проверяем брокер и базовую очередь</span></div>
+          <div class="sources"><a href="https://github.com/ivanpabl/sirius_eda/blob/main/docker-compose.yml" target="_blank" rel="noreferrer">Compose</a><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/events/rabbitmq.py" target="_blank" rel="noreferrer">Publisher</a><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/modules/orders/service.py" target="_blank" rel="noreferrer">OrderPaid</a></div>
+          <button class="expand" aria-label="Показать шаги" type="button">＋</button><div class="row-detail"><b>Как показать:</b> открой RabbitMQ Management UI, затем подтверди заказ в Swagger. Проверь запись в `outbox_events` и публикацию dispatcher-а. <a href="/docs/lab7-README.md" target="_blank">Сценарий и архитектура ↗</a></div>
+        </article>
+        <article class="rubric-row" data-criterion="4-5">
+          <div class="score"><strong>4—5</strong><small>МАРШРУТИЗАЦИЯ</small></div>
+          <div class="criterion"><h3>Consumer-ы подписаны на свои события</h3><p>Bindings направляют событие по заданному routing key.</p></div>
+          <div class="evidence"><span class="status-dot" data-check="routing"></span><span data-evidence="routing">Проверяем bindings и очереди</span></div>
+          <div class="sources"><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/events/rabbitmq.py" target="_blank" rel="noreferrer">Topology</a><a href="https://github.com/ivanpabl/sirius_eda/blob/main/scripts/event_consumer.py" target="_blank" rel="noreferrer">CLI consumers</a></div>
+          <button class="expand" aria-label="Показать шаги" type="button">＋</button><div class="row-detail"><b>Как показать:</b> в RabbitMQ Management найди exchange `sirius_events`, routing key `order.paid` и две bindings: kitchen и delivery.</div>
+        </article>
+        <article class="rubric-row" data-criterion="6-7">
+          <div class="score"><strong>6—7</strong><small>END-TO-END</small></div>
+          <div class="criterion"><h3>Независимые кухня и доставка</h3><p>Обе очереди получают `OrderPaid`; доставка создаётся ожидающей, без автоподбора курьера.</p></div>
+          <div class="evidence"><span class="status-dot" data-check="independent"></span><span data-evidence="independent">Kitchen — / Delivery —</span></div>
+          <div class="sources"><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/events/consumers.py" target="_blank" rel="noreferrer">Handlers</a><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/models.py" target="_blank" rel="noreferrer">Projections</a><a href="https://github.com/ivanpabl/sirius_eda/blob/main/tests/test_events.py" target="_blank" rel="noreferrer">Tests</a></div>
+          <button class="expand" aria-label="Показать шаги" type="button">＋</button><div class="row-detail"><b>Как показать:</b> подтверди заказ; покажи обработку kitchen и delivery и новую доставку `pending` с пустым `courier_id`. Затем назначь курьера вручную.</div>
+        </article>
+        <article class="rubric-row" data-criterion="8">
+          <div class="score"><strong>8</strong><small>НАДЁЖНОСТЬ</small></div>
+          <div class="criterion"><h3>Идемпотентность и Dead Letter Queue</h3><p>Inbox предотвращает повторный эффект; ограниченные retry переводят poison message в DLQ.</p></div>
+          <div class="evidence"><span class="status-dot" data-check="reliability"></span><span data-evidence="reliability">Код и тесты + DLQ —</span></div>
+          <div class="sources"><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/events/consumers.py" target="_blank" rel="noreferrer">Inbox / retry</a><a href="https://github.com/ivanpabl/sirius_eda/blob/main/tests/test_events.py" target="_blank" rel="noreferrer">Tests</a><a href="/docs/lab7-README.md" target="_blank">README ЛР7</a></div>
+          <button class="expand" aria-label="Показать шаги" type="button">＋</button><div class="row-detail"><b>Как показать:</b> повторная обработка того же `event_id` не должна дублировать эффект. Покажи тесты retry/DLQ и live-счётчик очереди `.dlq`. RabbitMQ DLQ не смешивать с Celery DLQ из ЛР5.</div>
+        </article>
+        <article class="rubric-row" data-criterion="9">
+          <div class="score"><strong>9</strong><small>SAGA</small></div>
+          <div class="criterion"><h3>Компенсация бизнес-отказа</h3><p>`DeliveryFailed` инициирует возврат оплаты и отмену только если доставка ещё не назначена.</p></div>
+          <div class="evidence"><span class="status-dot" data-check="saga"></span><span data-evidence="saga">Saga consumer: — обработок</span></div>
+          <div class="sources"><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/events/consumers.py" target="_blank" rel="noreferrer">Saga handler</a><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/modules/delivery/service.py" target="_blank" rel="noreferrer">Failure event</a><a href="https://github.com/ivanpabl/sirius_eda/blob/main/tests/test_events.py" target="_blank" rel="noreferrer">Tests</a></div>
+          <button class="expand" aria-label="Показать шаги" type="button">＋</button><div class="row-detail"><b>Как показать:</b> используй тестовый оплаченный заказ с ожидающей доставкой, вызови назначение заблокированному/занятому курьеру, затем покажи `cancelled`, возврат баланса и `OrderCancelled` в Outbox.</div>
+        </article>
+        <article class="rubric-row" data-criterion="10">
+          <div class="score score-top"><strong>10</strong><small>OUTBOX</small></div>
+          <div class="criterion"><h3>Transactional Outbox</h3><p>Переход заказа в `paid` и запись события атомарны; dispatcher публикует с confirms и повторяет сбой.</p></div>
+          <div class="evidence"><span class="status-dot" data-check="outbox"></span><span data-evidence="outbox">Outbox: — pending / — published</span></div>
+          <div class="sources"><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/modules/orders/repository.py" target="_blank" rel="noreferrer">Atomic commit</a><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/events/rabbitmq.py" target="_blank" rel="noreferrer">Dispatcher</a><a href="https://github.com/ivanpabl/sirius_eda/blob/main/alembic/versions/2b41c9d20f7a_lab7_event_infrastructure.py" target="_blank" rel="noreferrer">Schema</a></div>
+          <button class="expand" aria-label="Показать шаги" type="button">＋</button><div class="row-detail"><b>Как показать:</b> покажи условный переход `processing → paid` и запись Outbox в одной транзакции, а затем логи публикации с подтверждением брокера. Поведение гарантируется реализацией и тестами; live-индикатор показывает состояние процесса сейчас.</div>
+        </article>
+      </section>
+
+      <section class="lower-grid">
+        <article class="panel recent-panel"><div class="panel-title"><div><span class="eyebrow-label">EVENT LEDGER</span><h2>Последние события</h2></div><span class="panel-tag">OUTBOX / INBOX</span></div><div class="table-wrap"><table><thead><tr><th>ТИП СОБЫТИЯ</th><th>ROUTING KEY</th><th>OUTBOX</th><th>ПОПЫТКИ</th></tr></thead><tbody id="events-table"><tr><td colspan="4" class="empty">Загрузка данных…</td></tr></tbody></table></div></article>
+        <article class="panel flow-panel"><div class="panel-title"><div><span class="eyebrow-label">DEMO SEQUENCE</span><h2>Поток защиты</h2></div><span class="panel-tag">7 STEPS</span></div><ol class="demo-steps"><li><span>01</span><div><b>Подтвердить заказ</b><small>Kitchen API → `OrderPaid` + Outbox</small></div><a href="/docs" target="_blank">↗</a></li><li><span>02</span><div><b>Проверить публикацию</b><small>Dispatcher → RabbitMQ confirm</small></div><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/events/rabbitmq.py" target="_blank" rel="noreferrer">↗</a></li><li><span>03</span><div><b>Показать две проекции</b><small>Kitchen accepted / Delivery pending</small></div><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/events/consumers.py" target="_blank" rel="noreferrer">↗</a></li><li><span>04</span><div><b>Показать retry и DLQ</b><small>Ограниченные повторы → dead letter</small></div><a href="http://127.0.0.1:15672" target="_blank" rel="noreferrer">↗</a></li><li><span>05</span><div><b>Вызвать бизнес-отказ</b><small>Manual assign → `DeliveryFailed`</small></div><a href="/docs" target="_blank">↗</a></li><li><span>06</span><div><b>Показать компенсацию</b><small>Refund → `cancelled` → `OrderCancelled`</small></div><a href="https://github.com/ivanpabl/sirius_eda/blob/main/app/events/consumers.py" target="_blank" rel="noreferrer">↗</a></li><li><span>07</span><div><b>Объяснить гарантию Outbox</b><small>Одна DB-транзакция + publisher confirms</small></div><a href="https://github.com/ivanpabl/sirius_eda/blob/main/tests/test_events.py" target="_blank" rel="noreferrer">↗</a></li></ol></article>
+      </section>
+      <div class="notice"><span>i</span><p><b>Что доказывает live-панель?</b> Очереди, счётчики и таблицы показывают состояние стенда сейчас. Атомарность, идемпотентность, повторные попытки и Saga подтверждаются исходным кодом и автоматическими тестами.</p><a href="/docs/lab7-README.md" target="_blank">Полный отчёт ЛР7 ↗</a></div>
+    </main>
+    <footer><span>© SIRIUS FOOD · EVENT SYSTEMS LAB</span><span>RABBITMQ <i></i> POSTGRESQL <i></i> FASTAPI</span></footer>
+  </div>
+  <div id="login-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="login-title"><form id="login-form" class="login-card"><button id="close-login" class="modal-close" type="button" aria-label="Закрыть">×</button><span class="eyebrow-label">ADMIN ACCESS</span><h2 id="login-title">Вход для демонстрации</h2><p>Используй учётную запись администратора проекта.</p><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Пароль<input name="password" type="password" autocomplete="current-password" required></label><button class="button button-primary" type="submit">Войти <span>→</span></button><div id="login-error" class="login-error" role="alert"></div></form></div>
+  <script src="/lab7/assets/app.js" defer></script>
+</body>
+</html>
